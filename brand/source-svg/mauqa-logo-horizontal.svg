@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 150" width="440" height="150" role="img" aria-label="Mauqa.ai">
+  <title>Mauqa.ai — horizontal logo</title>
+  <defs>
+    <style>@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&amp;display=swap');</style>
+    <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FBBF24"/>
+      <stop offset="1" stop-color="#F59E0B"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="440" height="150" fill="#FFFFFF"/>
+
+  <!-- ===== MARK: doorway + rising sun + neural spark ===== -->
+  <g transform="translate(6,11.5)">
+    <!-- doorway frame -->
+    <path d="M26 98V58a34 34 0 0 1 68 0v40" fill="none" stroke="#0D9488" stroke-width="10" stroke-linecap="round"/>
+    <!-- threshold -->
+    <path d="M26 98H94" stroke="#0D9488" stroke-width="10" stroke-linecap="round"/>
+    <!-- door leaf, standing open -->
+    <path d="M32 93V50.4A29 29 0 0 1 42.5 34.9V93Z" fill="#0D9488"/>
+    <!-- rising sun -->
+    <path d="M48 93a18 18 0 0 1 36 0Z" fill="url(#sun)"/>
+    <!-- rays -->
+    <g stroke="#F59E0B" stroke-width="5" stroke-linecap="round" fill="none">
+      <path d="M66 73V67.5"/>
+      <path d="M77.8 76.8 81 72.4"/>
+      <path d="M54.2 76.8 51 72.4"/>
+    </g>
+    <!-- circuit / neural nodes -->
+    <path d="M48.9 69.5 66 64l17.1 5.5" fill="none" stroke="#F59E0B" stroke-width="1.6" opacity=".45"/>
+    <g fill="#F59E0B">
+      <circle cx="66" cy="64" r="3.6"/>
+      <circle cx="83.1" cy="69.5" r="3.6"/>
+      <circle cx="48.9" cy="69.5" r="3.6"/>
+    </g>
+  </g>
+
+  <!-- ===== WORDMARK ===== -->
+  <text x="132" y="96" font-family="Poppins, Inter, 'Segoe UI', system-ui, sans-serif"
+        font-size="62" font-weight="700" fill="#0D9488" letter-spacing="-1">Mauqa<tspan
+        fill="#F59E0B" font-weight="400" letter-spacing="0">.ai</tspan></text>
+</svg>

@@ -1,98 +1,241 @@
-import * as Device from 'expo-device';
-import { Platform, StyleSheet } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AnimatedIcon } from '@/components/animated-icon';
-import { HintRow } from '@/components/hint-row';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+import ChatBubble from '../mauqa/components/ChatBubble';
+import JobCard from '../mauqa/components/JobCard';
+import ProfileCard from '../mauqa/components/ProfileCard';
+import QuickReplies from '../mauqa/components/QuickReplies';
+import { emptyProfile, textMessage } from '../mauqa/assistant';
+import { applied as appliedMessages, greeting, isOnline, respond } from '../mauqa/chatService';
+import { colors, radius, spacing, TOUCH } from '../mauqa/theme';
+import { Job, Message, Profile, Step } from '../mauqa/types';
 
-function getDevMenuHint() {
-  if (Platform.OS === 'web') {
-    return <ThemedText type="small">use browser devtools</ThemedText>;
+const STATUS_ONLINE = 'آن لائن'; // آن لائن
+const STATUS_OFFLINE = 'آف لائن'; // آف لائن
+
+export default function ChatScreen() {
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [quickReplies, setQuickReplies] = useState<string[]>([]);
+  const [step, setStep] = useState<Step>('name');
+  const [profile, setProfile] = useState<Profile>(emptyProfile);
+  const [draft, setDraft] = useState('');
+  const [appliedIds, setAppliedIds] = useState<string[]>([]);
+  const [thinking, setThinking] = useState(false);
+  const [online, setOnline] = useState(true);
+
+  const scrollRef = useRef<ScrollView>(null);
+
+  // Opening greeting, once, when the screen mounts.
+  useEffect(() => {
+    (async () => {
+      const first = await greeting();
+      setMessages(first.messages);
+      setQuickReplies(first.quickReplies);
+      setStep(first.nextStep);
+      setProfile(first.profile);
+      setOnline(isOnline());
+    })();
+  }, []);
+
+  useEffect(() => {
+    const timer = setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 60);
+    return () => clearTimeout(timer);
+  }, [messages, thinking]);
+
+  async function send(value: string) {
+    const clean = value.trim();
+    if (clean.length === 0 || thinking) return;
+
+    setMessages((prev) => [...prev, textMessage('user', clean)]);
+    setQuickReplies([]);
+    setDraft('');
+    setThinking(true);
+
+    const reply = await respond(step, clean, profile);
+    setMessages((prev) => [...prev, ...reply.messages]);
+    setQuickReplies(reply.quickReplies);
+    setStep(reply.nextStep);
+    setProfile(reply.profile);
+    setOnline(isOnline());
+    setThinking(false);
   }
-  if (Device.isDevice) {
-    return (
-      <ThemedText type="small">
-        shake device or press <ThemedText type="code">m</ThemedText> in terminal
-      </ThemedText>
-    );
+
+  function apply(job: Job) {
+    if (appliedIds.includes(job.id)) return;
+    setAppliedIds((prev) => [...prev, job.id]);
+    setMessages((prev) => [...prev, ...appliedMessages(job, profile)]);
   }
-  const shortcut = Platform.OS === 'android' ? 'cmd+m (or ctrl+m)' : 'cmd+d';
+
   return (
-    <ThemedText type="small">
-      press <ThemedText type="code">{shortcut}</ThemedText>
-    </ThemedText>
-  );
-}
+    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
+      <StatusBar barStyle="light-content" backgroundColor={colors.teal} />
 
-export default function HomeScreen() {
-  return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ThemedView style={styles.heroSection}>
-          <AnimatedIcon />
-          <ThemedText type="title" style={styles.title}>
-            Welcome to&nbsp;Expo
-          </ThemedText>
-        </ThemedView>
+      <View style={styles.header}>
+        <View>
+          <Text style={styles.headerTitle}>
+            Mauqa<Text style={styles.headerDot}>.ai</Text>
+          </Text>
+          <Text style={styles.headerSub}>روزگار ساتھی</Text>
+        </View>
+        <View style={[styles.online, !online && styles.offline]}>
+          <Text style={styles.onlineText}>{online ? STATUS_ONLINE : STATUS_OFFLINE}</Text>
+        </View>
+      </View>
 
-        <ThemedText type="code" style={styles.code}>
-          get started
-        </ThemedText>
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        <ScrollView
+          ref={scrollRef}
+          style={styles.flex}
+          contentContainerStyle={styles.chat}
+          keyboardShouldPersistTaps="handled"
+        >
+          {messages.map((message) => {
+            if (message.kind === 'text') {
+              return <ChatBubble key={message.id} sender={message.sender} text={message.text} />;
+            }
+            if (message.kind === 'profile') {
+              return <ProfileCard key={message.id} profile={message.profile} />;
+            }
+            return (
+              <JobCard
+                key={message.id}
+                job={message.job}
+                applied={appliedIds.includes(message.job.id)}
+                onApply={apply}
+              />
+            );
+          })}
 
-        <ThemedView type="backgroundElement" style={styles.stepContainer}>
-          <HintRow
-            title="Try editing"
-            hint={<ThemedText type="code">src/app/index.tsx</ThemedText>}
+          {thinking ? <Text style={styles.thinking}>موقع لکھ رہا ہے…</Text> : null}
+        </ScrollView>
+
+        <QuickReplies options={quickReplies} onPick={send} />
+
+        <View style={styles.composer}>
+          <TouchableOpacity
+            style={styles.mic}
+            accessibilityRole="button"
+            accessibilityLabel="بولیں"
+            onPress={() =>
+              setMessages((prev) => [
+                ...prev,
+                textMessage(
+                  'ai',
+                  '🎤 آواز کی سہولت جلد آ رہی ہے — فی الحال ٹائپ کریں یا بٹن دبائیں۔'
+                ),
+              ])
+            }
+          >
+            <Text style={styles.micText}>🎤</Text>
+          </TouchableOpacity>
+
+          <TextInput
+            style={styles.input}
+            value={draft}
+            onChangeText={setDraft}
+            placeholder="یہاں لکھیں…"
+            placeholderTextColor={colors.muted}
+            textAlign="right"
+            onSubmitEditing={() => send(draft)}
+            returnKeyType="send"
           />
-          <HintRow title="Dev tools" hint={getDevMenuHint()} />
-          <HintRow
-            title="Fresh start"
-            hint={<ThemedText type="code">npm run reset-project</ThemedText>}
-          />
-        </ThemedView>
 
-        {Platform.OS === 'web' && <WebBadge />}
-      </SafeAreaView>
-    </ThemedView>
+          <TouchableOpacity
+            style={styles.send}
+            onPress={() => send(draft)}
+            accessibilityRole="button"
+            accessibilityLabel="بھیجیں"
+          >
+            <Text style={styles.sendText}>➤</Text>
+          </TouchableOpacity>
+        </View>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    justifyContent: 'center',
+  safe: { flex: 1, backgroundColor: colors.white },
+  flex: { flex: 1 },
+  header: {
+    backgroundColor: colors.teal,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
     flexDirection: 'row',
-  },
-  safeArea: {
-    flex: 1,
-    paddingHorizontal: Spacing.four,
     alignItems: 'center',
-    gap: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.three,
-    maxWidth: MaxContentWidth,
+    justifyContent: 'space-between',
   },
-  heroSection: {
+  headerTitle: { color: colors.white, fontSize: 20, fontWeight: '700' },
+  headerDot: { color: colors.amberLight, fontWeight: '400' },
+  headerSub: { color: '#CFEAE7', fontSize: 13, marginTop: 2 },
+  online: {
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    borderRadius: radius.pill,
+  },
+  offline: {
+    backgroundColor: 'rgba(255,255,255,0.08)',
+  },
+  onlineText: { color: colors.white, fontSize: 12 },
+  chat: { padding: spacing.lg, paddingBottom: spacing.xl },
+  thinking: {
+    color: colors.muted,
+    fontSize: 13,
+    textAlign: 'right',
+    marginTop: spacing.xs,
+  },
+  composer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: colors.line,
+    backgroundColor: colors.white,
+  },
+  input: {
+    flex: 1,
+    minHeight: TOUCH,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.card,
+    paddingHorizontal: spacing.lg,
+    fontSize: 16,
+    color: colors.ink,
+  },
+  mic: {
+    width: TOUCH,
+    height: TOUCH,
+    borderRadius: TOUCH / 2,
+    backgroundColor: colors.amber,
     alignItems: 'center',
     justifyContent: 'center',
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    gap: Spacing.four,
   },
-  title: {
-    textAlign: 'center',
+  micText: { fontSize: 20 },
+  send: {
+    width: TOUCH,
+    height: TOUCH,
+    borderRadius: TOUCH / 2,
+    backgroundColor: colors.teal,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  code: {
-    textTransform: 'uppercase',
-  },
-  stepContainer: {
-    gap: Spacing.three,
-    alignSelf: 'stretch',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.four,
-    borderRadius: Spacing.four,
-  },
+  sendText: { color: colors.white, fontSize: 18 },
 });

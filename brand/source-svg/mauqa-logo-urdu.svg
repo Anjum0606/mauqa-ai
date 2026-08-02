@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 180" width="500" height="180" role="img" aria-label="موقع Mauqa.ai">
+  <title>Mauqa.ai — Urdu lockup</title>
+  <defs>
+    <style>@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;700&amp;family=Noto+Nastaliq+Urdu:wght@400;700&amp;display=swap');</style>
+    <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FBBF24"/>
+      <stop offset="1" stop-color="#F59E0B"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="500" height="180" fill="#FFFFFF"/>
+
+  <g transform="translate(6,26.5)">
+    <path d="M26 98V58a34 34 0 0 1 68 0v40" fill="none" stroke="#0D9488" stroke-width="10" stroke-linecap="round"/>
+    <path d="M26 98H94" stroke="#0D9488" stroke-width="10" stroke-linecap="round"/>
+    <path d="M32 93V50.4A29 29 0 0 1 42.5 34.9V93Z" fill="#0D9488"/>
+    <path d="M48 93a18 18 0 0 1 36 0Z" fill="url(#sun)"/>
+    <g stroke="#F59E0B" stroke-width="5" stroke-linecap="round" fill="none">
+      <path d="M66 73V67.5"/>
+      <path d="M77.8 76.8 81 72.4"/>
+      <path d="M54.2 76.8 51 72.4"/>
+    </g>
+    <path d="M48.9 69.5 66 64l17.1 5.5" fill="none" stroke="#F59E0B" stroke-width="1.6" opacity=".45"/>
+    <g fill="#F59E0B">
+      <circle cx="66" cy="64" r="3.6"/>
+      <circle cx="83.1" cy="69.5" r="3.6"/>
+      <circle cx="48.9" cy="69.5" r="3.6"/>
+    </g>
+  </g>
+
+  <!-- hairline divider: keeps the two scripts from fighting -->
+  <path d="M126 46V134" stroke="#0D9488" stroke-width="2" opacity=".25" stroke-linecap="round"/>
+
+  <!-- Urdu wordmark: centred so it stays balanced whatever Nastaliq metrics you get -->
+  <text x="300" y="98" text-anchor="middle" direction="rtl"
+        font-family="'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', 'Noto Naskh Arabic', serif"
+        font-size="60" font-weight="700" fill="#0D9488">&#x645;&#x648;&#x642;&#x639;</text>
+
+  <!-- romanised lockup -->
+  <text x="300" y="140" text-anchor="middle" font-family="Poppins, Inter, system-ui, sans-serif"
+        font-size="22" font-weight="600" fill="#0D9488" letter-spacing="4">MAUQA<tspan
+        fill="#F59E0B" font-weight="400">.AI</tspan></text>
+
+</svg>

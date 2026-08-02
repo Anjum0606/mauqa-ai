@@ -41,3 +41,11 @@ example
 # generated native folders
 /ios
 /android
+
+# Mauqa.ai - never commit these
+*.keystore
+google-services.json
+serviceAccountKey.json
+backend/*.db
+backend/.venv/
+__pycache__/

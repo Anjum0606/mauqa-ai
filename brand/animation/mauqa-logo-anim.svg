@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="18 21 84 85" width="84" height="85">
+  <!--
+    Mauqa.ai animated mark — for the website.
+    Self-contained: no JavaScript, no libraries. Drop it in an <img> or inline it.
+    Total run: 3s, then it holds. Remove "forwards" and add "infinite" to loop.
+  -->
+  <defs>
+    <linearGradient id="s" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FBBF24"/><stop offset="1" stop-color="#F59E0B"/>
+    </linearGradient>
+    <clipPath id="sill"><rect x="26" y="21" width="68" height="72"/></clipPath>
+    <style>
+      .arch { stroke-dasharray: 190; stroke-dashoffset: 190;
+              animation: draw .55s cubic-bezier(.22,.9,.3,1) forwards; }
+      .sill { stroke-dasharray: 68; stroke-dashoffset: 68;
+              animation: draw .40s cubic-bezier(.22,.9,.3,1) .35s forwards; }
+      .sun  { transform: translateY(26px);
+              animation: rise .75s cubic-bezier(.22,.9,.3,1) 1.10s forwards; }
+      .spark{ opacity: 0; transform-origin: 70px 93px; transform: scale(.55);
+              animation: pop .45s cubic-bezier(.34,1.56,.64,1) 1.70s forwards; }
+      .leaf { transform-origin: 37px 0; transform: scaleX(3.6);
+              animation: openDoor .70s cubic-bezier(.22,.9,.3,1) .60s forwards; }
+
+      @keyframes draw     { to { stroke-dashoffset: 0; } }
+      @keyframes rise     { to { transform: translateY(0); } }
+      @keyframes pop      { to { opacity: 1; transform: scale(1); } }
+      @keyframes openDoor { to { transform: scaleX(1); } }
+
+      /* Respect users who ask for less motion. */
+      @media (prefers-reduced-motion: reduce) {
+        .arch, .sill { stroke-dashoffset: 0; animation: none; }
+        .sun   { transform: translateY(0); animation: none; }
+        .spark { opacity: 1; transform: scale(1); animation: none; }
+        .leaf  { transform: scaleX(1); animation: none; }
+      }
+    </style>
+  </defs>
+
+  <path class="arch" d="M26 98V58a34 34 0 0 1 68 0v40" fill="none" stroke="#0D9488"
+        stroke-width="10" stroke-linecap="round"/>
+  <path class="sill" d="M26 98H94" stroke="#0D9488" stroke-width="10" stroke-linecap="round"/>
+
+  <g clip-path="url(#sill)">
+    <path class="sun" d="M54 93a16 16 0 0 1 32 0Z" fill="url(#s)"/>
+  </g>
+
+  <g class="spark">
+    <g stroke="#F59E0B" stroke-width="4.6" stroke-linecap="round" fill="none">
+      <path d="M70 74V70.5"/><path d="M81.2 77.6 83.2 74.8"/><path d="M58.8 77.6 56.8 74.8"/>
+    </g>
+    <path d="M55 72.4 70 67.5l15 4.9" fill="none" stroke="#F59E0B" stroke-width="1.5" opacity=".45"/>
+    <g fill="#F59E0B">
+      <circle cx="70" cy="67.5" r="3"/><circle cx="85" cy="72.4" r="3"/><circle cx="55" cy="72.4" r="3"/>
+    </g>
+  </g>
+
+  <g class="leaf">
+    <path d="M37 93V44L50 36V93Z" fill="#0D9488"/>
+    <circle cx="46.6" cy="68" r="2.9" fill="#F59E0B"/>
+  </g>
+</svg>
