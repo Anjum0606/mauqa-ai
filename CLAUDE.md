@@ -52,9 +52,14 @@ Frontend (`src/`, Expo Router)
 - Planned when needed: React Navigation, Zustand, i18next, FlashList
 
 Backend (`backend/`)
-- Python 3.12, FastAPI, SQLite now, PostgreSQL later via `schema.sql`
-- Redis, Celery, MongoDB and Docker are in the long-term plan. Do not add
-  them until there is a problem they solve.
+- Python 3.12, FastAPI, async SQLAlchemy 2.0, PostgreSQL 16 — run via Docker
+  Compose alongside Redis, MongoDB, and a Celery worker.
+- Schema: `backend/migrations/001_initial_schema.sql` (8 tables — users,
+  job_listings, applications, transactions, chat_sessions, chat_messages,
+  skill_courses, reviews). Matching ORM models in `backend/app/models/`.
+- Run locally: `cd backend`, then `docker compose up -d postgres redis mongo api`
+- The old SQLite backend is archived in `backend/_old_backup/` — do not use
+  or reference it.
 
 Services, in the order they will be needed
 - Firebase Auth for phone OTP
@@ -98,14 +103,27 @@ no Urdu glyphs — `docs/BRAND.md` explains why.
 
 - Urdu chat onboarding: five questions, profile card, job matching, apply
 - Job scoring: category 55, distance up to 25, salary type, employer rating
-- Backend: chat, jobs, applications endpoints on SQLite, tested end to end
-- Full PostgreSQL schema written but not yet in use
+- Backend: PostgreSQL schema and matching SQLAlchemy models are in place
+  (see Stack above). The FastAPI app has health checks and error handling
+  wired up, but no routers yet — chat/jobs/applications endpoints have not
+  been rebuilt on the new stack.
 - M2: the chat screen calls the backend (`src/mauqa/api.ts`) for greeting and
   message steps, and falls back to the on-device assistant
   (`src/mauqa/assistant.ts`) through `src/mauqa/chatService.ts` on any network
   failure or timeout. A failed call starts a 30s cooldown before the network
   is tried again, so a brief signal drop doesn't strand the session offline.
   The header badge reflects real online/offline state.
+
+## Current progress
+
+- Job matching engine done: `backend/app/services/matching.py` — weighted
+  scoring (skills 40%, location 25%, salary 20%, employer rating 15%),
+  returns a score plus a short Urdu reason. Tests in
+  `backend/tests/test_matching.py`.
+- Backend running in Docker: `docker compose up -d postgres redis mongo api`.
+- Next up: `app/services/chatbot.py` — Urdu system prompt plus OpenAI
+  function calling for `search_jobs`, `create_profile`, `apply_job`,
+  `get_skill_advice`.
 
 ## What does not exist
 

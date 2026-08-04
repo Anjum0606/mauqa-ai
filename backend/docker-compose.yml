@@ -1,0 +1,111 @@
+# ============================================================
+# Mauqa.ai — local development stack
+#
+#   docker compose up -d          start everything
+#   docker compose logs -f api    watch the API
+#   docker compose down           stop (data survives)
+#   docker compose down -v        stop AND wipe the databases
+# ============================================================
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: mauqa_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-mauqa}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mauqa}
+      POSTGRES_DB: ${POSTGRES_DB:-mauqa}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      # Any .sql file dropped here runs automatically on FIRST boot only.
+      - ./migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-mauqa} -d ${POSTGRES_DB:-mauqa}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: mauqa_redis
+    restart: unless-stopped
+    # appendonly keeps the Celery queue across restarts
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  mongo:
+    image: mongo:7
+    container_name: mauqa_mongo
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: mauqa_api
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # Inside the compose network, services resolve by name — not localhost.
+      POSTGRES_HOST: postgres
+      REDIS_HOST: redis
+      MONGO_URI: mongodb://mongo:27017
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./app:/code/app          # live reload while developing
+      - ./secrets:/code/secrets:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      mongo:
+        condition: service_healthy
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: mauqa_worker
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      POSTGRES_HOST: postgres
+      REDIS_HOST: redis
+      MONGO_URI: mongodb://mongo:27017
+    volumes:
+      - ./app:/code/app
+      - ./secrets:/code/secrets:ro
+    depends_on:
+      - redis
+      - postgres
+    # --concurrency=2 is deliberate: these tasks are I/O bound (OpenAI, FCM),
+    # so more workers just burn memory on a small instance.
+    command: celery -A app.worker.celery_app worker --loglevel=info --concurrency=2
+
+volumes:
+  postgres_data:
+  redis_data:
+  mongo_data:

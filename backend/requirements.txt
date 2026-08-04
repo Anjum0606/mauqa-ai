@@ -1,4 +1,56 @@
+# ============================================================
+# Mauqa.ai backend — Python 3.12
+# Install:  pip install -r requirements.txt
+# Versions pinned so your machine and the server behave identically.
+# ============================================================
+
+# --- Web framework ---
 fastapi==0.115.6
 uvicorn[standard]==0.34.0
+python-multipart==0.0.20          # form data + audio file uploads
+websockets==14.1                  # streaming chat
+
+# --- Database ---
+sqlalchemy==2.0.36
+asyncpg==0.30.0                   # async PostgreSQL driver
+psycopg2-binary==2.9.10           # sync driver, used by Alembic only
+alembic==1.14.0                   # migrations
+
+# --- Validation / settings ---
 pydantic==2.10.4
+pydantic-settings==2.7.0
+email-validator==2.2.0
+
+# --- Cache / queue ---
+redis==5.2.1
+celery==5.4.0
+
+# --- Mongo (chat/AI logs) ---
+motor==3.6.0
+
+# --- Auth ---
+firebase-admin==6.6.0
+python-jose[cryptography]==3.3.0
+passlib[bcrypt]==1.7.4
+
+# --- AI / Voice ---
+openai==1.59.6
+google-cloud-speech==2.29.0
+google-cloud-texttospeech==2.21.1
+tiktoken==0.8.0                   # token counting for cost control
+
+# --- HTTP ---
+httpx==0.28.1
+
+# --- Observability ---
+sentry-sdk[fastapi]==2.19.2
+structlog==24.4.0
+
+# --- Utils ---
 python-dotenv==1.0.1
+tenacity==9.0.0                   # retries for flaky gateway/AI calls
+slowapi==0.1.9                    # rate limiting
+
+# --- Dev / test ---
+pytest==8.3.4
+pytest-asyncio==0.25.0

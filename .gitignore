@@ -49,3 +49,6 @@ serviceAccountKey.json
 backend/*.db
 backend/.venv/
 __pycache__/
+
+.env
+.env.local
