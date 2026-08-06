@@ -19,6 +19,7 @@ from sqlalchemy import text
 
 from app.core.config import settings
 from app.core.database import engine
+from app.routes import applications, auth, chat, jobs, users
 
 logging.basicConfig(
     level=logging.DEBUG if settings.DEBUG else logging.INFO,
@@ -126,7 +127,12 @@ async def readiness() -> JSONResponse:
 
 
 # ---------------------------------------------------------------------------
-# Routers are registered here as they are built:
-#   from app.routes import auth, chat, jobs, applications, payments
-#   app.include_router(auth.router, prefix=settings.API_V1_PREFIX)
+# Routers
 # ---------------------------------------------------------------------------
+app.include_router(auth.router, prefix=settings.API_V1_PREFIX)
+app.include_router(users.router, prefix=settings.API_V1_PREFIX)
+app.include_router(jobs.router, prefix=settings.API_V1_PREFIX)
+app.include_router(applications.router, prefix=settings.API_V1_PREFIX)
+app.include_router(chat.router, prefix=settings.API_V1_PREFIX)
+# payments has no routes yet — see app/schemas/payment.py's docstring;
+# payments are last on the build plan (see CLAUDE.md).
