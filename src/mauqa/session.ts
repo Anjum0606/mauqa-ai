@@ -1,10 +1,11 @@
 import * as SecureStore from 'expo-secure-store';
 
 // -------------------------------------------------------------------
-// Storage for the backend's app-level JWT (see api.ts's verifyOtp) —
-// separate from Firebase's own session, which firebase/auth persists
-// itself. This is a bearer token, so it goes in encrypted storage, not
-// plain AsyncStorage.
+// Storage for the backend's app-level session (JWT + the user's own
+// id, needed for calls like PATCH /users/{id}) — separate from
+// Firebase's own session, which firebase/auth persists itself. A
+// bearer token shouldn't sit in plain storage, hence SecureStore
+// rather than AsyncStorage.
 //
 // Every call is wrapped: a device without secure storage available
 // (rare, but possible on some web contexts) must not crash the app —
@@ -12,38 +13,43 @@ import * as SecureStore from 'expo-secure-store';
 // shape as firebase.ts's "shouldn't crash the whole bundle" pattern.
 // -------------------------------------------------------------------
 
-const TOKEN_KEY = 'mauqa_access_token';
+export type Session = {
+  accessToken: string;
+  userId: string;
+};
+
+const SESSION_KEY = 'mauqa_session';
 
 // In-memory fallback so a SecureStore failure only costs persistence
 // across restarts, not the current session.
-let memoryToken: string | null = null;
+let memorySession: Session | null = null;
 
-export async function saveToken(token: string): Promise<void> {
-  memoryToken = token;
+export async function saveSession(session: Session): Promise<void> {
+  memorySession = session;
   try {
-    await SecureStore.setItemAsync(TOKEN_KEY, token);
+    await SecureStore.setItemAsync(SESSION_KEY, JSON.stringify(session));
   } catch (error) {
-    console.error('Failed to persist access token:', error);
+    console.error('Failed to persist session:', error);
   }
 }
 
-export async function getToken(): Promise<string | null> {
-  if (memoryToken) return memoryToken;
+export async function getSession(): Promise<Session | null> {
+  if (memorySession) return memorySession;
   try {
-    const stored = await SecureStore.getItemAsync(TOKEN_KEY);
-    memoryToken = stored;
-    return stored;
+    const raw = await SecureStore.getItemAsync(SESSION_KEY);
+    memorySession = raw ? (JSON.parse(raw) as Session) : null;
+    return memorySession;
   } catch (error) {
-    console.error('Failed to read access token:', error);
+    console.error('Failed to read session:', error);
     return null;
   }
 }
 
-export async function clearToken(): Promise<void> {
-  memoryToken = null;
+export async function clearSession(): Promise<void> {
+  memorySession = null;
   try {
-    await SecureStore.deleteItemAsync(TOKEN_KEY);
+    await SecureStore.deleteItemAsync(SESSION_KEY);
   } catch (error) {
-    console.error('Failed to clear access token:', error);
+    console.error('Failed to clear session:', error);
   }
 }

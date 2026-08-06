@@ -1,4 +1,4 @@
-import { getToken } from './session';
+import { getSession } from './session';
 import { AssistantReply, Job, Message, Profile, Step } from './types';
 
 // -------------------------------------------------------------------
@@ -22,7 +22,7 @@ let counter = 0;
 // a fallback can happen mid-conversation, mixing messages from both.
 const id = () => `a${Date.now()}_${counter++}`;
 
-const STEPS: Step[] = ['name', 'work', 'experience', 'area', 'salary', 'confirm', 'browsing'];
+const STEPS: Step[] = ['name', 'work', 'experience', 'city', 'area', 'salary', 'confirm', 'browsing'];
 
 function asStep(value: string): Step {
   if (!STEPS.includes(value as Step)) {
@@ -50,8 +50,8 @@ async function fetchWithTimeout(
 
   const headers = new Headers(options.headers);
   if (auth) {
-    const token = await getToken();
-    if (token) headers.set('Authorization', `Bearer ${token}`);
+    const session = await getSession();
+    if (session) headers.set('Authorization', `Bearer ${session.accessToken}`);
   }
 
   let response: Response;
@@ -75,6 +75,7 @@ function toProfile(raw: Record<string, string>): Profile {
     name: raw.name ?? '',
     work: raw.work ?? '',
     experience: raw.experience ?? '',
+    city: raw.city ?? '',
     area: raw.area ?? '',
     salary: raw.salary ?? '',
   };
@@ -188,4 +189,23 @@ export async function verifyOtp(idToken: string): Promise<{ accessToken: string;
     body: JSON.stringify({ id_token: idToken }),
   })) as RawVerifyOtpResponse;
   return { accessToken: raw.access_token, userId: raw.user.id };
+}
+
+// ---------------------------------------------------------------------
+// Users — PATCH /users/{id}. `patch` is intentionally untyped
+// (Record<string, unknown>): profileSync.ts owns the mapping from the
+// wizard's Profile shape to the backend's structured User fields, this
+// is just the transport.
+// ---------------------------------------------------------------------
+
+export async function updateProfile(userId: string, patch: Record<string, unknown>): Promise<void> {
+  await fetchWithTimeout(
+    `/api/v1/users/${userId}`,
+    {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(patch),
+    },
+    { auth: true }
+  );
 }

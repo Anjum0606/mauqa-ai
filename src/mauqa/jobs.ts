@@ -117,3 +117,40 @@ export const WORK_CATEGORIES: Record<string, string[]> = {
   'گھر سے کام': ['home'],
   'کوئی بھی کام': ['driver', 'labour', 'helper', 'plumber', 'electrician', 'home'],
 };
+
+// -------------------------------------------------------------------
+// Wizard chip <-> backend value tables. assistant.ts uses the `label`
+// side to render quick replies and drive the local step machine;
+// profileSync.ts uses the other side to build the PATCH /users body
+// once a step completes. Kept together here so the two never drift.
+// -------------------------------------------------------------------
+
+// Backend job_listings.location_city is stored in English (see
+// backend/scripts/seed_test_jobs.py) — the Urdu label is what the
+// worker sees and what Profile.city stores; `city` is only used when
+// building the backend patch.
+export const CITY_OPTIONS: { label: string; city: string }[] = [
+  { label: 'لاہور', city: 'Lahore' },
+  { label: 'کراچی', city: 'Karachi' },
+  { label: 'اسلام آباد', city: 'Islamabad' },
+  { label: 'فیصل آباد', city: 'Faisalabad' },
+  { label: 'ملتان', city: 'Multan' },
+];
+// Picking this chip doesn't set a city yet — it prompts the user to
+// type their own, which the wizard then takes verbatim (see
+// assistant.ts's 'city' step).
+export const CITY_OTHER_LABEL = 'کوئی اور شہر';
+
+export const EXPERIENCE_OPTIONS: { label: string; years: number }[] = [
+  { label: '۱ سال سے کم', years: 0 },
+  { label: '۱-۳ سال', years: 2 },
+  { label: '۳-۵ سال', years: 4 },
+  { label: '۵+ سال', years: 6 },
+];
+
+export const SALARY_OPTIONS: { label: string; min: number; max: number | null }[] = [
+  { label: '۲۰,۰۰۰ سے کم', min: 0, max: 20000 },
+  { label: '۲۰-۴۰ ہزار', min: 20000, max: 40000 },
+  { label: '۴۰-۶۰ ہزار', min: 40000, max: 60000 },
+  { label: '۶۰ ہزار سے زیادہ', min: 60000, max: null },
+];

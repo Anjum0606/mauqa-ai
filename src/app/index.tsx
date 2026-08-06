@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useFocusEffect, useRouter } from 'expo-router';
 
 import ChatBubble from '../mauqa/components/ChatBubble';
 import JobCard from '../mauqa/components/JobCard';
@@ -18,6 +19,8 @@ import ProfileCard from '../mauqa/components/ProfileCard';
 import QuickReplies from '../mauqa/components/QuickReplies';
 import { emptyProfile, textMessage } from '../mauqa/assistant';
 import { applied as appliedMessages, greeting, isOnline, respond } from '../mauqa/chatService';
+import { syncProfile } from '../mauqa/profileSync';
+import { getSession } from '../mauqa/session';
 import { colors, radius, spacing, TOUCH } from '../mauqa/theme';
 import { Job, Message, Profile, Step } from '../mauqa/types';
 
@@ -25,6 +28,8 @@ const STATUS_ONLINE = 'آن لائن'; // آن لائن
 const STATUS_OFFLINE = 'آف لائن'; // آف لائن
 
 export default function ChatScreen() {
+  const router = useRouter();
+
   const [messages, setMessages] = useState<Message[]>([]);
   const [quickReplies, setQuickReplies] = useState<string[]>([]);
   const [step, setStep] = useState<Step>('name');
@@ -33,8 +38,18 @@ export default function ChatScreen() {
   const [appliedIds, setAppliedIds] = useState<string[]>([]);
   const [thinking, setThinking] = useState(false);
   const [online, setOnline] = useState(true);
+  // The wizard finished but there was no session yet to save it with —
+  // retried on every focus (see useFocusEffect below) so it goes
+  // through as soon as a login happens, from this prompt or any other.
+  const [pendingProfileSync, setPendingProfileSync] = useState(false);
 
   const scrollRef = useRef<ScrollView>(null);
+  // useFocusEffect's callback closes over stale state otherwise —
+  // this always has the latest profile to sync.
+  const profileRef = useRef(profile);
+  useEffect(() => {
+    profileRef.current = profile;
+  }, [profile]);
 
   // Opening greeting, once, when the screen mounts.
   useEffect(() => {
@@ -69,7 +84,37 @@ export default function ChatScreen() {
     setProfile(reply.profile);
     setOnline(isOnline());
     setThinking(false);
+
+    if (step === 'confirm' && reply.nextStep === 'browsing') {
+      trySyncProfile(reply.profile);
+    }
   }
+
+  // Saves the just-confirmed profile to the backend. Prompts login
+  // (skippable, same as apply) if there's no session yet — the actual
+  // save then happens on the useFocusEffect below, once they return.
+  async function trySyncProfile(currentProfile: Profile) {
+    const session = await getSession();
+    if (!session) {
+      setPendingProfileSync(true);
+      router.push({ pathname: '/login', params: { reason: 'profile' } });
+      return;
+    }
+    const ok = await syncProfile(session.userId, currentProfile);
+    setPendingProfileSync(!ok);
+  }
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!pendingProfileSync) return;
+      (async () => {
+        const session = await getSession();
+        if (!session) return; // still not logged in — nothing to do yet
+        const ok = await syncProfile(session.userId, profileRef.current);
+        setPendingProfileSync(!ok);
+      })();
+    }, [pendingProfileSync])
+  );
 
   function apply(job: Job) {
     if (appliedIds.includes(job.id)) return;

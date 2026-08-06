@@ -1,14 +1,21 @@
 import { AssistantReply, Job, Message, Profile, Step } from './types';
-import { SAMPLE_JOBS, WORK_CATEGORIES } from './jobs';
+import {
+  CITY_OPTIONS,
+  CITY_OTHER_LABEL,
+  EXPERIENCE_OPTIONS,
+  SALARY_OPTIONS,
+  SAMPLE_JOBS,
+  WORK_CATEGORIES,
+} from './jobs';
 
 // -------------------------------------------------------------------
 // The Mauqa assistant.
 //
-// Right now this runs entirely on the phone with no network and no API
-// key, so the app works on a 2G connection and costs nothing to demo.
-// The step names and reply shape match the backend in ../mauqa-backend,
-// so swapping to the real AI later means changing one function call in
-// App.tsx, not rewriting the screen.
+// Runs entirely on the phone with no network and no API key, so the
+// wizard works on a 2G connection and costs nothing to run. It's the
+// offline fallback for onboarding — chatService.ts falls back here on
+// any network failure, and index.tsx switches to the real AI chat
+// (chat.ts) once the wizard finishes and the profile is confirmed.
 // -------------------------------------------------------------------
 
 let counter = 0;
@@ -25,16 +32,23 @@ export const emptyProfile: Profile = {
   name: '',
   work: '',
   experience: '',
+  city: '',
   area: '',
   salary: '',
 };
 
 export const WORK_CHIPS = Object.keys(WORK_CATEGORIES);
-const EXPERIENCE_CHIPS = ['۱ سال سے کم', '۱-۳ سال', '۳-۵ سال', '۵+ سال'];
-const AREA_CHIPS = ['میرے قریب', 'پورا لاہور', 'کہیں بھی'];
-const SALARY_CHIPS = ['۲۰,۰۰۰ سے کم', '۲۰-۴۰ ہزار', '۴۰-۶۰ ہزار', '۶۰ ہزار سے زیادہ'];
+const EXPERIENCE_CHIPS = EXPERIENCE_OPTIONS.map((option) => option.label);
+const CITY_CHIPS = [...CITY_OPTIONS.map((option) => option.label), CITY_OTHER_LABEL];
+const SALARY_CHIPS = SALARY_OPTIONS.map((option) => option.label);
 const CONFIRM_CHIPS = ['جی ہاں، درست ہے', 'نہیں، دوبارہ'];
 const BROWSE_CHIPS = ['اور کام دکھائیں', 'نئی پروفائل بنائیں'];
+
+// "پورا <city>" only makes sense once we know the city — built fresh
+// each time we enter the 'area' step rather than a fixed list.
+function areaChips(city: string): string[] {
+  return ['میرے قریب', `پورا ${city || 'شہر'}`, 'کہیں بھی'];
+}
 
 export function greeting(): AssistantReply {
   return {
@@ -110,9 +124,32 @@ export function respond(step: Step, input: string, profile: Profile): AssistantR
       return {
         messages: [
           text('ai', 'اچھا تجربہ ہے! 👍'),
+          text('ai', 'آپ کس شہر میں ہیں؟'),
+        ],
+        quickReplies: CITY_CHIPS,
+        nextStep: 'city',
+        profile: next,
+      };
+    }
+
+    case 'city': {
+      if (input === CITY_OTHER_LABEL) {
+        // Don't advance — the next message they send is taken as the
+        // literal city name, not another chip pick.
+        return {
+          messages: [text('ai', 'ٹھیک ہے، اپنے شہر کا نام لکھیں۔')],
+          quickReplies: [],
+          nextStep: 'city',
+          profile: next,
+        };
+      }
+      next.city = input.trim();
+      return {
+        messages: [
+          text('ai', `${next.city} میں کام تلاش کریں گے۔`),
           text('ai', 'آپ کس علاقے میں کام کرنا چاہتے ہیں؟'),
         ],
-        quickReplies: AREA_CHIPS,
+        quickReplies: areaChips(next.city),
         nextStep: 'area',
         profile: next,
       };

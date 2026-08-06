@@ -10,18 +10,21 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ConfirmationResult } from 'firebase/auth';
 
 import { verifyOtp } from '../mauqa/api';
 import { confirmOtp, sendOtp } from '../mauqa/auth';
-import { saveToken } from '../mauqa/session';
+import { saveSession } from '../mauqa/session';
 import { colors, radius, spacing, TOUCH } from '../mauqa/theme';
 
 // -------------------------------------------------------------------
-// Reached only when a signed-out user taps اپلائی کریں on a job — there
-// is no forced login elsewhere in the app. "Skip" always goes back to
-// the chat exactly as they left it (router.back(), not a redirect).
+// Reached two ways — both skippable, never forced: when a signed-out
+// user taps اپلائی کریں on a job, or when the onboarding wizard
+// finishes and wants to save the profile it just built. "Skip" always
+// goes back to the chat exactly as they left it (router.back(), not a
+// redirect); the caller is responsible for retrying whatever needed
+// the login once (if ever) the user does sign in.
 // -------------------------------------------------------------------
 
 const COUNTRY_CODE = '+92';
@@ -29,8 +32,15 @@ const RESEND_SECONDS = 30;
 
 type Step = 'phone' | 'otp';
 
+const REASON_TEXT: Record<string, string> = {
+  apply: 'درخواست بھیجنے کے لیے اپنا نمبر تصدیق کریں',
+  profile: 'اپنا پروفائل محفوظ کرنے اور اصل نوکریاں تلاش کرنے کے لیے اپنا نمبر تصدیق کریں',
+};
+
 export default function LoginScreen() {
   const router = useRouter();
+  const { reason } = useLocalSearchParams<{ reason?: string }>();
+  const reasonText = REASON_TEXT[reason ?? 'apply'] ?? REASON_TEXT.apply;
 
   const [step, setStep] = useState<Step>('phone');
   const [phone, setPhone] = useState('');
@@ -79,8 +89,8 @@ export default function LoginScreen() {
       const user = await confirmOtp(confirmation, otp);
       try {
         const idToken = await user.getIdToken();
-        const { accessToken } = await verifyOtp(idToken);
-        await saveToken(accessToken);
+        const { accessToken, userId } = await verifyOtp(idToken);
+        await saveSession({ accessToken, userId });
       } catch (backendError) {
         // Firebase login succeeded even if our backend didn't answer —
         // don't strand the user on this screen over a network hiccup.
@@ -123,7 +133,7 @@ export default function LoginScreen() {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <View style={styles.body}>
-          <Text style={styles.reason}>درخواست بھیجنے کے لیے اپنا نمبر تصدیق کریں</Text>
+          <Text style={styles.reason}>{reasonText}</Text>
 
           {step === 'phone' ? (
             <>

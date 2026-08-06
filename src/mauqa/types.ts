@@ -18,6 +18,7 @@ export type Profile = {
   name: string;
   work: string;
   experience: string;
+  city: string;
   area: string;
   salary: string;
 };
@@ -33,6 +34,7 @@ export type Step =
   | 'name'
   | 'work'
   | 'experience'
+  | 'city'
   | 'area'
   | 'salary'
   | 'confirm'

@@ -7,6 +7,7 @@ const ROWS: { icon: string; label: string; key: keyof Profile }[] = [
   { icon: '👤', label: 'نام', key: 'name' },
   { icon: '🔧', label: 'کام', key: 'work' },
   { icon: '⭐', label: 'تجربہ', key: 'experience' },
+  { icon: '🏙️', label: 'شہر', key: 'city' },
   { icon: '📍', label: 'علاقہ', key: 'area' },
   { icon: '💰', label: 'تنخواہ', key: 'salary' },
 ];
