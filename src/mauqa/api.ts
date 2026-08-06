@@ -100,6 +100,7 @@ function toJob(raw: Record<string, unknown>): Job {
     salaryType,
     employerRating: Number(raw.employer_rating),
     distanceKm: Number(raw.distance_km),
+    source: 'backend',
   };
 }
 
@@ -257,6 +258,7 @@ function toJobCardMessage(card: RawJobCard): Message {
       matchReason: card.match_reason,
       employerRating: Number(card.employer_rating),
       employerReviewCount: card.employer_review_count,
+      source: 'backend',
     },
   };
 }
@@ -289,4 +291,33 @@ export async function sendChatMessage(
   messages.push(...raw.job_cards.map(toJobCardMessage));
 
   return { messages, quickReplies: raw.quick_replies };
+}
+
+// ---------------------------------------------------------------------
+// Applications — POST /applications. Idempotent on the backend (safe to
+// retry), so no special handling here for "already applied".
+// ---------------------------------------------------------------------
+
+type RawApplicationResponse = {
+  ai_match_score: number | string | null;
+  ai_match_reason: string | null;
+};
+
+export async function applyToJob(
+  jobId: string
+): Promise<{ score: number | null; reason: string | null }> {
+  const raw = (await fetchWithTimeout(
+    '/api/v1/applications',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ job_id: jobId }),
+    },
+    { auth: true }
+  )) as RawApplicationResponse;
+
+  return {
+    score: raw.ai_match_score !== null ? Number(raw.ai_match_score) : null,
+    reason: raw.ai_match_reason,
+  };
 }

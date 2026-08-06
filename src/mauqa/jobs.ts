@@ -133,6 +133,7 @@ const RAW_SAMPLE_JOBS: RawSampleJob[] = [
 
 export const SAMPLE_JOBS: Job[] = RAW_SAMPLE_JOBS.map((job) => ({
   ...job,
+  source: 'sample',
   salaryLabel: formatSalaryLabel(job.salaryMin, job.salaryMax, job.salaryType),
 }));
 

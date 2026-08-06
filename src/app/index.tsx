@@ -18,6 +18,7 @@ import JobCard from '../mauqa/components/JobCard';
 import ProfileCard from '../mauqa/components/ProfileCard';
 import QuickReplies from '../mauqa/components/QuickReplies';
 import { emptyProfile, textMessage } from '../mauqa/assistant';
+import { applyToJob } from '../mauqa/api';
 import {
   applied as appliedMessages,
   greeting,
@@ -32,6 +33,18 @@ import { Job, Message, Profile, Step } from '../mauqa/types';
 
 const STATUS_ONLINE = 'آن لائن'; // آن لائن
 const STATUS_OFFLINE = 'آف لائن'; // آف لائن
+
+function realAppliedMessages(job: Job, result: { score: number | null; reason: string | null }): Message[] {
+  const scoreLine =
+    result.score !== null
+      ? `📊 اس کام کے لیے آپ کا میچ اسکور ${result.score}% ہے۔${result.reason ? ` ${result.reason}` : ''}`
+      : '📊 آپ کی درخواست کا جائزہ لیا جا رہا ہے۔';
+  return [
+    textMessage('ai', `✅ ${job.titleUrdu} کے لیے آپ کی درخواست بھیج دی گئی!`),
+    textMessage('ai', scoreLine),
+    textMessage('ai', 'آجر کا جواب جلد آئے گا۔'),
+  ];
+}
 
 export default function ChatScreen() {
   const router = useRouter();
@@ -52,6 +65,9 @@ export default function ChatScreen() {
   // retried on every focus (see useFocusEffect below) so it goes
   // through as soon as a login happens, from this prompt or any other.
   const [pendingProfileSync, setPendingProfileSync] = useState(false);
+  // Same idea for a real (backend-sourced) job the user tried to apply
+  // to before logging in.
+  const [pendingApplyJob, setPendingApplyJob] = useState<Job | null>(null);
 
   const scrollRef = useRef<ScrollView>(null);
   // useFocusEffect's callback closes over stale state otherwise —
@@ -124,22 +140,60 @@ export default function ChatScreen() {
     setPendingProfileSync(!ok);
   }
 
+  const submitApplication = useCallback(async (job: Job) => {
+    try {
+      const result = await applyToJob(job.id);
+      setAppliedIds((prev) => [...prev, job.id]);
+      setMessages((prev) => [...prev, ...realAppliedMessages(job, result)]);
+    } catch (error) {
+      console.error('Apply failed:', error);
+      setMessages((prev) => [
+        ...prev,
+        textMessage('ai', 'معذرت، درخواست بھیجنے میں مسئلہ ہوا۔ دوبارہ کوشش کریں۔'),
+      ]);
+    }
+  }, []);
+
   useFocusEffect(
     useCallback(() => {
-      if (!pendingProfileSync) return;
+      if (!pendingProfileSync && !pendingApplyJob) return;
       (async () => {
         const session = await getSession();
         if (!session) return; // still not logged in — nothing to do yet
-        const ok = await syncProfile(session.userId, profileRef.current);
-        setPendingProfileSync(!ok);
+
+        if (pendingProfileSync) {
+          const ok = await syncProfile(session.userId, profileRef.current);
+          setPendingProfileSync(!ok);
+        }
+        if (pendingApplyJob) {
+          const job = pendingApplyJob;
+          setPendingApplyJob(null);
+          await submitApplication(job);
+        }
       })();
-    }, [pendingProfileSync])
+    }, [pendingProfileSync, pendingApplyJob, submitApplication])
   );
 
   function apply(job: Job) {
     if (appliedIds.includes(job.id)) return;
-    setAppliedIds((prev) => [...prev, job.id]);
-    setMessages((prev) => [...prev, ...appliedMessages(job, profile)]);
+
+    if (job.source !== 'backend') {
+      // Sample/offline job — no real listing behind it, keep the local
+      // canned confirmation, no network call.
+      setAppliedIds((prev) => [...prev, job.id]);
+      setMessages((prev) => [...prev, ...appliedMessages(job, profile)]);
+      return;
+    }
+
+    (async () => {
+      const session = await getSession();
+      if (!session) {
+        setPendingApplyJob(job);
+        router.push({ pathname: '/login', params: { reason: 'apply' } });
+        return;
+      }
+      await submitApplication(job);
+    })();
   }
 
   return (

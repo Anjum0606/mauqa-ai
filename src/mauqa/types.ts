@@ -21,6 +21,10 @@ export type Job = {
   distanceKm?: number;
   matchScore?: number;
   matchReason?: string;
+  // 'sample' jobs (jobs.ts) apply locally, no network call, no login
+  // needed. 'backend' jobs (chat's search_jobs results) apply for real —
+  // see index.tsx's apply().
+  source: 'sample' | 'backend';
 };
 
 export type Profile = {
