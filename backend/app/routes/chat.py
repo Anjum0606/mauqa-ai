@@ -90,6 +90,8 @@ def _chat_response_to_schema(result) -> ChatSendResponse:
                 location_city=card.location_city,
                 match_score=card.match_score,
                 match_reason=card.match_reason,
+                employer_rating=card.employer_rating,
+                employer_review_count=card.employer_review_count,
             )
             for card in result.job_cards
         ],

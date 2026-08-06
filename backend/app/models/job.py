@@ -121,5 +121,15 @@ class JobListing(Base):
         }[self.salary_type]
         return f"روپے {self.salary_min:,.0f} - {self.salary_max:,.0f} {unit}"
 
+    @property
+    def employer_rating(self) -> Decimal:
+        """Fake job ads are common enough that the employer's rating is a
+        worker's main trust signal — surfaced on every job card."""
+        return self.employer.rating
+
+    @property
+    def employer_review_count(self) -> int:
+        return self.employer.total_reviews
+
     def __repr__(self) -> str:
         return f"<JobListing {self.title_urdu!r} {self.location_city}>"

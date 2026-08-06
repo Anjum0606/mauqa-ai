@@ -12,6 +12,7 @@ import asyncio
 import json
 import uuid
 from dataclasses import dataclass
+from decimal import Decimal
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
@@ -188,6 +189,7 @@ async def test_search_jobs_tool_call_returns_job_cards(monkeypatch):
         title_urdu="ڈرائیور",
         salary_label_urdu="روپے 30,000 - 40,000 ماہانہ",
         location_city="Lahore",
+        employer=SimpleNamespace(rating=Decimal("4.50"), total_reviews=12),
     )
 
     async def fake_find_matches(*_args, **_kwargs):
@@ -206,6 +208,8 @@ async def test_search_jobs_tool_call_returns_job_cards(monkeypatch):
     assert len(response.job_cards) == 1
     assert response.job_cards[0].job_id == fake_job.id
     assert response.job_cards[0].match_score == 88.5
+    assert response.job_cards[0].employer_rating == Decimal("4.50")
+    assert response.job_cards[0].employer_review_count == 12
     assert response.quick_replies == chatbot.QUICK_REPLIES_AFTER_SEARCH
     assert service._client.chat.completions.create.call_count == 2
 

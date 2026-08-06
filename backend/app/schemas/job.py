@@ -87,6 +87,8 @@ class JobRead(ORMModel):
     is_verified: bool
     views_count: int
     applications_count: int
+    employer_rating: Decimal
+    employer_review_count: int
     created_at: datetime
     expires_at: datetime
 
@@ -102,6 +104,8 @@ class JobListItem(ORMModel):
     location_city: str
     location_area: str | None
     is_active: bool
+    employer_rating: Decimal
+    employer_review_count: int
     created_at: datetime
 
 

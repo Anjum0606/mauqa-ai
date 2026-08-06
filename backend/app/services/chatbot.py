@@ -247,6 +247,8 @@ class JobCard:
     location_city: str
     match_score: float
     match_reason: str
+    employer_rating: Decimal
+    employer_review_count: int
 
 
 @dataclass(slots=True)
@@ -633,6 +635,8 @@ class ChatbotService:
                 location_city=job.location_city,
                 match_score=round(score, 1),
                 match_reason=reason,
+                employer_rating=job.employer.rating,
+                employer_review_count=job.employer.total_reviews,
             )
             for job, score, reason in matches
         ]

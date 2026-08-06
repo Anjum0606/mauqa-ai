@@ -10,6 +10,7 @@ full coverage in test_chatbot.py; these tests are about the route layer
 from __future__ import annotations
 
 import uuid
+from decimal import Decimal
 
 import pytest
 from fastapi import FastAPI, WebSocketDisconnect
@@ -204,6 +205,8 @@ async def test_send_message_success():
                 location_city="Lahore",
                 match_score=88.5,
                 match_reason="تمام مطلوبہ ہنر موجود",
+                employer_rating=Decimal("4.50"),
+                employer_review_count=12,
             )
         ],
         quick_replies=["ہاں", "نہیں"],
@@ -222,6 +225,8 @@ async def test_send_message_success():
     assert body["reply"] == "aap ke liye job mili hai"
     assert len(body["job_cards"]) == 1
     assert body["job_cards"][0]["match_score"] == 88.5
+    assert Decimal(str(body["job_cards"][0]["employer_rating"])) == Decimal("4.50")
+    assert body["job_cards"][0]["employer_review_count"] == 12
     assert body["quick_replies"] == ["ہاں", "نہیں"]
     assert body["tokens_used"] == 42
     assert fake_chatbot.send_calls == [("mujhe job chahiye", None)]

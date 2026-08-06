@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from decimal import Decimal
 
 from pydantic import BaseModel, Field
 
@@ -54,6 +55,8 @@ class JobCardOut(BaseModel):
     location_city: str
     match_score: float
     match_reason: str
+    employer_rating: Decimal
+    employer_review_count: int
 
 
 class ChatSendResponse(BaseModel):
