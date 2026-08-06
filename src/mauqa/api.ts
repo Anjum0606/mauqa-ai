@@ -230,6 +230,10 @@ type RawJobCard = {
   location_city: string;
   match_score: number;
   match_reason: string;
+  // Decimal on the backend — Pydantic may render it as a JSON number or
+  // string depending on serialization mode, so accept either.
+  employer_rating: number | string;
+  employer_review_count: number;
 };
 
 type RawChatSendResponse = {
@@ -251,6 +255,8 @@ function toJobCardMessage(card: RawJobCard): Message {
       salaryLabel: card.salary_label_urdu,
       matchScore: card.match_score,
       matchReason: card.match_reason,
+      employerRating: Number(card.employer_rating),
+      employerReviewCount: card.employer_review_count,
     },
   };
 }
