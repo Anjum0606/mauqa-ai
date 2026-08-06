@@ -1,17 +1,26 @@
 export type Sender = 'ai' | 'user';
 
+// Local sample jobs (jobs.ts) populate every field. Real job cards from
+// the backend — chat's search_jobs results today, /jobs/recommended
+// later — carry a smaller, varying subset (see api.ts's toJobCardMessage):
+// no raw salary numbers (salaryLabel comes pre-rendered from the
+// backend instead) and, until the backend adds it, no employer rating.
 export type Job = {
   id: string;
   titleUrdu: string;
-  titleEnglish: string;
-  category: string;
-  area: string;
+  titleEnglish?: string;
+  category?: string;
+  area?: string;
   city: string;
-  salaryMin: number;
-  salaryMax: number;
-  salaryType: 'monthly' | 'daily' | 'per_task';
-  employerRating: number;
-  distanceKm: number;
+  salaryLabel: string;
+  salaryMin?: number;
+  salaryMax?: number;
+  salaryType?: 'monthly' | 'daily' | 'per_task' | 'hourly';
+  employerRating?: number;
+  employerReviewCount?: number;
+  distanceKm?: number;
+  matchScore?: number;
+  matchReason?: string;
 };
 
 export type Profile = {

@@ -82,6 +82,11 @@ function toProfile(raw: Record<string, string>): Profile {
 }
 
 function toJob(raw: Record<string, unknown>): Job {
+  const salaryMin = Number(raw.salary_min);
+  const salaryMax = Number(raw.salary_max);
+  const salaryType = asSalaryType(raw.salary_type);
+  const unit =
+    salaryType === 'monthly' ? 'ماہانہ' : salaryType === 'daily' ? 'یومیہ' : salaryType === 'hourly' ? 'فی گھنٹہ' : 'فی کام';
   return {
     id: String(raw.id),
     titleUrdu: String(raw.title_urdu),
@@ -89,9 +94,10 @@ function toJob(raw: Record<string, unknown>): Job {
     category: String(raw.category),
     area: String(raw.area),
     city: String(raw.city),
-    salaryMin: Number(raw.salary_min),
-    salaryMax: Number(raw.salary_max),
-    salaryType: asSalaryType(raw.salary_type),
+    salaryLabel: `${salaryMin.toLocaleString('en-PK')}–${salaryMax.toLocaleString('en-PK')} روپے · ${unit}`,
+    salaryMin,
+    salaryMax,
+    salaryType,
     employerRating: Number(raw.employer_rating),
     distanceKm: Number(raw.distance_km),
   };
@@ -208,4 +214,73 @@ export async function updateProfile(userId: string, patch: Record<string, unknow
     },
     { auth: true }
   );
+}
+
+// ---------------------------------------------------------------------
+// Chat — the real AI conversation, superseding fetchGreeting/sendMessage
+// above. Auth required (chatService.ts's sendChatMessage falls back to
+// the local assistant when there's no session, same as any other
+// network failure).
+// ---------------------------------------------------------------------
+
+type RawJobCard = {
+  job_id: string;
+  title_urdu: string;
+  salary_label_urdu: string;
+  location_city: string;
+  match_score: number;
+  match_reason: string;
+};
+
+type RawChatSendResponse = {
+  reply: string;
+  job_cards: RawJobCard[];
+  quick_replies: string[];
+  tokens_used: number;
+};
+
+function toJobCardMessage(card: RawJobCard): Message {
+  return {
+    id: id(),
+    kind: 'job',
+    sender: 'ai',
+    job: {
+      id: card.job_id,
+      titleUrdu: card.title_urdu,
+      city: card.location_city,
+      salaryLabel: card.salary_label_urdu,
+      matchScore: card.match_score,
+      matchReason: card.match_reason,
+    },
+  };
+}
+
+export async function createChatSession(): Promise<string> {
+  const raw = (await fetchWithTimeout(
+    '/api/v1/chat/sessions',
+    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}) },
+    { auth: true }
+  )) as { id: string };
+  return raw.id;
+}
+
+export async function sendChatMessage(
+  sessionId: string,
+  text: string
+): Promise<{ messages: Message[]; quickReplies: string[] }> {
+  const raw = (await fetchWithTimeout(
+    `/api/v1/chat/sessions/${sessionId}/messages`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content_text: text }),
+    },
+    { auth: true }
+  )) as RawChatSendResponse;
+
+  const messages: Message[] = [];
+  if (raw.reply) messages.push({ id: id(), kind: 'text', sender: 'ai', text: raw.reply });
+  messages.push(...raw.job_cards.map(toJobCardMessage));
+
+  return { messages, quickReplies: raw.quick_replies };
 }

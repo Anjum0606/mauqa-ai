@@ -63,18 +63,21 @@ export function greeting(): AssistantReply {
   };
 }
 
-// Scores a job against the profile: category match, distance, and salary fit.
-// Same weighting the backend uses, kept deliberately simple and readable.
+// Scores a job against the profile: category match, distance, and salary
+// fit. Same weighting the backend uses, kept deliberately simple and
+// readable. Only ever called with SAMPLE_JOBS below, where every field is
+// populated — the ?? fallbacks are just to satisfy Job's general shape
+// (real backend job cards don't carry all of these).
 function scoreJob(job: Job, profile: Profile): number {
   const categories = WORK_CATEGORIES[profile.work] ?? [];
-  const categoryScore = categories.includes(job.category) ? 55 : 0;
+  const categoryScore = categories.includes(job.category ?? '') ? 55 : 0;
 
-  const distanceScore = Math.max(0, 25 - job.distanceKm * 3);
+  const distanceScore = Math.max(0, 25 - (job.distanceKm ?? 0) * 3);
 
   const wantsMonthly = job.salaryType === 'monthly';
   const salaryScore = wantsMonthly ? 12 : 8;
 
-  const ratingScore = (job.employerRating / 5) * 8;
+  const ratingScore = ((job.employerRating ?? 0) / 5) * 8;
 
   return Math.round(categoryScore + distanceScore + salaryScore + ratingScore);
 }

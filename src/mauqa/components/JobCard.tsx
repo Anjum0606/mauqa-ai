@@ -9,22 +9,27 @@ type Props = {
   onApply: (job: Job) => void;
 };
 
-function salaryLabel(job: Job): string {
-  const range = `${job.salaryMin.toLocaleString('en-PK')}–${job.salaryMax.toLocaleString('en-PK')}`;
-  const unit =
-    job.salaryType === 'monthly' ? 'ماہانہ' : job.salaryType === 'daily' ? 'یومیہ' : 'فی کام';
-  return `${range} روپے · ${unit}`;
+// Real backend job cards don't always carry area/distance (chat's
+// search_jobs results only give a city) — join whatever's present
+// rather than assuming both.
+function locationLine(job: Job): string {
+  const place = [job.area, job.city].filter(Boolean).join('، ');
+  return job.distanceKm !== undefined ? `${place} · ${job.distanceKm} کلومیٹر` : place;
 }
 
 export default function JobCard({ job, applied, onApply }: Props) {
   return (
     <View style={styles.card}>
       <Text style={styles.title}>{job.titleUrdu}</Text>
-      <Text style={styles.meta}>
-        📍 {job.area}، {job.city} · {job.distanceKm} کلومیٹر
-      </Text>
-      <Text style={styles.salary}>💰 {salaryLabel(job)}</Text>
-      <Text style={styles.meta}>⭐ آجر کی ریٹنگ: {job.employerRating} / 5</Text>
+      <Text style={styles.meta}>📍 {locationLine(job)}</Text>
+      <Text style={styles.salary}>💰 {job.salaryLabel}</Text>
+      {job.employerRating !== undefined ? (
+        <Text style={styles.meta}>
+          ⭐ آجر کی ریٹنگ: {job.employerRating} / 5
+          {job.employerReviewCount !== undefined ? ` (${job.employerReviewCount} تبصرے)` : ''}
+        </Text>
+      ) : null}
+      {job.matchReason ? <Text style={styles.meta}>🎯 {job.matchReason}</Text> : null}
 
       <TouchableOpacity
         style={[styles.button, applied && styles.buttonDone]}

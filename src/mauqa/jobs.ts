@@ -1,8 +1,30 @@
 import { Job } from './types';
 
-// Sample jobs for the demo. Once the backend is live this array is
-// replaced by a fetch to GET /api/v1/jobs/nearby.
-export const SAMPLE_JOBS: Job[] = [
+type RawSampleJob = {
+  id: string;
+  titleUrdu: string;
+  titleEnglish: string;
+  category: string;
+  area: string;
+  city: string;
+  salaryMin: number;
+  salaryMax: number;
+  salaryType: 'monthly' | 'daily' | 'per_task';
+  employerRating: number;
+  distanceKm: number;
+};
+
+function formatSalaryLabel(min: number, max: number, type: RawSampleJob['salaryType']): string {
+  const range = `${min.toLocaleString('en-PK')}–${max.toLocaleString('en-PK')}`;
+  const unit = type === 'monthly' ? 'ماہانہ' : type === 'daily' ? 'یومیہ' : 'فی کام';
+  return `${range} روپے · ${unit}`;
+}
+
+// Sample jobs for the demo — used by the wizard's local, offline path
+// (assistant.ts) and as the offline fallback for chat mode. Real jobs
+// come from the backend (chat's search_jobs results, /jobs/recommended)
+// with a leaner shape — see types.ts's Job comment.
+const RAW_SAMPLE_JOBS: RawSampleJob[] = [
   {
     id: 'j1',
     titleUrdu: 'اسکول وین ڈرائیور',
@@ -108,6 +130,11 @@ export const SAMPLE_JOBS: Job[] = [
     distanceKm: 4.4,
   },
 ];
+
+export const SAMPLE_JOBS: Job[] = RAW_SAMPLE_JOBS.map((job) => ({
+  ...job,
+  salaryLabel: formatSalaryLabel(job.salaryMin, job.salaryMax, job.salaryType),
+}));
 
 // Maps the quick-reply chip a user taps to the job categories we search.
 export const WORK_CATEGORIES: Record<string, string[]> = {

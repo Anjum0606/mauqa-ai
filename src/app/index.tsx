@@ -18,7 +18,13 @@ import JobCard from '../mauqa/components/JobCard';
 import ProfileCard from '../mauqa/components/ProfileCard';
 import QuickReplies from '../mauqa/components/QuickReplies';
 import { emptyProfile, textMessage } from '../mauqa/assistant';
-import { applied as appliedMessages, greeting, isOnline, respond } from '../mauqa/chatService';
+import {
+  applied as appliedMessages,
+  greeting,
+  isOnline,
+  respond,
+  sendChatMessage,
+} from '../mauqa/chatService';
 import { syncProfile } from '../mauqa/profileSync';
 import { getSession } from '../mauqa/session';
 import { colors, radius, spacing, TOUCH } from '../mauqa/theme';
@@ -33,6 +39,10 @@ export default function ChatScreen() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [quickReplies, setQuickReplies] = useState<string[]>([]);
   const [step, setStep] = useState<Step>('name');
+  // 'wizard' = the scripted onboarding flow (assistant.ts locally, or the
+  // dead step-wizard backend contract — see api.ts's note). 'chat' = the
+  // real free-form AI, entered once onboarding confirms.
+  const [mode, setMode] = useState<'wizard' | 'chat'>('wizard');
   const [profile, setProfile] = useState<Profile>(emptyProfile);
   const [draft, setDraft] = useState('');
   const [appliedIds, setAppliedIds] = useState<string[]>([]);
@@ -77,6 +87,15 @@ export default function ChatScreen() {
     setDraft('');
     setThinking(true);
 
+    if (mode === 'chat') {
+      const turn = await sendChatMessage(clean, profile);
+      setMessages((prev) => [...prev, ...turn.messages]);
+      setQuickReplies(turn.quickReplies);
+      setOnline(isOnline());
+      setThinking(false);
+      return;
+    }
+
     const reply = await respond(step, clean, profile);
     setMessages((prev) => [...prev, ...reply.messages]);
     setQuickReplies(reply.quickReplies);
@@ -86,6 +105,7 @@ export default function ChatScreen() {
     setThinking(false);
 
     if (step === 'confirm' && reply.nextStep === 'browsing') {
+      setMode('chat');
       trySyncProfile(reply.profile);
     }
   }

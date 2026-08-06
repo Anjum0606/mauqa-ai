@@ -84,3 +84,48 @@ export async function respond(step: Step, input: string, profile: Profile): Prom
 export function applied(job: Job, profile: Profile): Message[] {
   return assistant.applied(job, profile);
 }
+
+// ---------------------------------------------------------------------
+// Chat mode — index.tsx switches here once the onboarding wizard's
+// profile is confirmed. Same network-first-with-cooldown pattern as
+// greeting()/respond() above, sharing the same retryAt/markOnline/
+// markOffline state (a failure is a failure, regardless of which
+// endpoint hit it).
+// ---------------------------------------------------------------------
+
+export type ChatTurn = {
+  messages: Message[];
+  quickReplies: string[];
+};
+
+let chatSessionId: string | null = null;
+
+async function ensureChatSession(): Promise<string> {
+  if (!chatSessionId) {
+    chatSessionId = await api.createChatSession();
+  }
+  return chatSessionId;
+}
+
+export async function sendChatMessage(text: string, profile: Profile): Promise<ChatTurn> {
+  if (shouldTryNetwork()) {
+    try {
+      const sid = await ensureChatSession();
+      const result = await api.sendChatMessage(sid, text);
+      markOnline();
+      return result;
+    } catch {
+      markOffline();
+      // Don't keep retrying with a session id that may be stale or was
+      // never actually created (e.g. the user isn't logged in at all).
+      chatSessionId = null;
+    }
+  }
+
+  // Offline, backend down, or not logged in — assistant.ts's 'browsing'
+  // step already does something reasonable with free text (more local
+  // sample-job matches), reused here rather than writing new fallback
+  // dialogue for a mode assistant.ts doesn't otherwise know about.
+  const fallback = assistant.respond('browsing', text, profile);
+  return { messages: fallback.messages, quickReplies: fallback.quickReplies };
+}
