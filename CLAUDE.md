@@ -103,10 +103,10 @@ no Urdu glyphs — `docs/BRAND.md` explains why.
 
 - Urdu chat onboarding: five questions, profile card, job matching, apply
 - Job scoring: category 55, distance up to 25, salary type, employer rating
-- Backend: PostgreSQL schema and matching SQLAlchemy models are in place
-  (see Stack above). The FastAPI app has health checks and error handling
-  wired up, but no routers yet — chat/jobs/applications endpoints have not
-  been rebuilt on the new stack.
+- Backend: PostgreSQL schema, SQLAlchemy models, and all routers (auth,
+  users, jobs, applications, chat) are built and tested — see Current
+  progress below for detail. The frontend does not call any of it yet;
+  M2 below is what's actually live today.
 - M2: the chat screen calls the backend (`src/mauqa/api.ts`) for greeting and
   message steps, and falls back to the on-device assistant
   (`src/mauqa/assistant.ts`) through `src/mauqa/chatService.ts` on any network
