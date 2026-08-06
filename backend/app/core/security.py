@@ -202,7 +202,7 @@ async def blacklist_token(redis: aioredis.Redis, payload: TokenPayload) -> None:
     await redis.setex(_blacklist_key(payload.jti), ttl_seconds, "1")
 
 
-async def _is_blacklisted(redis: aioredis.Redis, jti: str) -> bool:
+async def is_blacklisted(redis: aioredis.Redis, jti: str) -> bool:
     return bool(await redis.exists(_blacklist_key(jti)))
 
 
@@ -220,7 +220,7 @@ async def get_current_token(
     if credentials is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=ERROR_MISSING_TOKEN)
     payload = decode_access_token(credentials.credentials)
-    if await _is_blacklisted(redis, payload.jti):
+    if await is_blacklisted(redis, payload.jti):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=ERROR_INVALID_TOKEN)
     return payload
 

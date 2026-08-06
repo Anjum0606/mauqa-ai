@@ -36,8 +36,13 @@ def apply_orm_defaults(obj: Any) -> Any:
     of duplicating every model's defaults in every test.
     """
     mapper = sa_inspect(obj.__class__)
-    for column in mapper.columns:
-        attr = column.key
+    for prop in mapper.column_attrs:
+        # prop.key is the Python attribute name (e.g. "message_metadata");
+        # the underlying Column can have a different DB name (e.g.
+        # "metadata") when mapped via mapped_column("metadata", ...) — using
+        # column.key there would silently set the wrong attribute.
+        attr = prop.key
+        column = prop.columns[0]
         if getattr(obj, attr, None) is not None:
             continue
         if column.primary_key:

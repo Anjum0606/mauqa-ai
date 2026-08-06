@@ -359,6 +359,7 @@ class ChatbotService:
         *,
         metadata: dict | None = None,
         tokens_used: int | None = None,
+        client_msg_id: str | None = None,
     ) -> ChatMessage:
         return ChatMessage(
             session_id=session.id,
@@ -368,6 +369,7 @@ class ChatbotService:
             content_text=content_text,
             message_metadata=metadata or {},
             tokens_used=tokens_used,
+            client_msg_id=client_msg_id,
         )
 
     # ------------------------------------------------------------------
@@ -409,11 +411,23 @@ class ChatbotService:
     # send() — one request/response turn
     # ------------------------------------------------------------------
 
-    async def send(self, db: AsyncSession, user: User, session: ChatSession, user_message: str) -> ChatResponse:
+    async def send(
+        self,
+        db: AsyncSession,
+        user: User,
+        session: ChatSession,
+        user_message: str,
+        *,
+        client_msg_id: str | None = None,
+    ) -> ChatResponse:
         try:
             history = await self._load_recent_history(db, session.id)
             messages = self.build_messages(history, user_message)
-            db.add(self._new_message(session, user, SenderType.USER, MessageType.TEXT, user_message))
+            db.add(
+                self._new_message(
+                    session, user, SenderType.USER, MessageType.TEXT, user_message, client_msg_id=client_msg_id
+                )
+            )
 
             completion = await self._create_completion(messages=messages)
             tokens_used = completion.usage.total_tokens if completion.usage else 0
