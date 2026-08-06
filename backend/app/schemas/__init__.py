@@ -21,6 +21,7 @@ from app.schemas.job import (
     JobListItem,
     JobRead,
     JobUpdate,
+    NearbyJob,
     RecommendedJob,
 )
 from app.schemas.payment import TransactionCreate, TransactionRead
@@ -51,6 +52,7 @@ __all__ = [
     "JobListItem",
     "JobRead",
     "JobUpdate",
+    "NearbyJob",
     "RecommendedJob",
     "SkillAdd",
     "SkillIn",

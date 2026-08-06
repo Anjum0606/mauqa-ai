@@ -10,7 +10,7 @@ flow, not real SQL or Redis, and no OpenAI/Firebase call is ever live.
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any
 
@@ -77,6 +77,10 @@ def make_job(employer: User, **overrides: Any) -> JobListing:
         salary_max=Decimal("40000"),
         salary_type=SalaryType.MONTHLY,
         location_city="Lahore",
+        # The model has no server_default for this column (only the raw SQL
+        # migration does) — see app/routes/jobs.py's create_job for why the
+        # route computes this explicitly instead of relying on the DB.
+        expires_at=datetime.now(timezone.utc) + timedelta(days=30),
     )
     defaults.update(overrides)
     return apply_orm_defaults(JobListing(**defaults))
@@ -112,6 +116,11 @@ class FakeScalarResult:
 class FakeResult:
     def __init__(self, items: list) -> None:
         self._items = list(items)
+
+    def all(self) -> list:
+        """For multi-entity selects (e.g. `select(Job, distance_expr)`), where
+        SQLAlchemy returns Row tuples directly rather than through scalars()."""
+        return list(self._items)
 
     def scalars(self) -> FakeScalarResult:
         return FakeScalarResult(self._items)

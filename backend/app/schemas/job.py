@@ -111,3 +111,10 @@ class RecommendedJob(BaseModel):
     job: JobListItem
     match_score: float
     match_reason: str
+
+
+class NearbyJob(BaseModel):
+    """One entry of GET /jobs/nearby — a job plus its distance from the search point."""
+
+    job: JobListItem
+    distance_km: float
