@@ -116,14 +116,29 @@ no Urdu glyphs — `docs/BRAND.md` explains why.
 
 ## Current progress
 
-- Job matching engine done: `backend/app/services/matching.py` — weighted
+- Backend done and tested: all routers built and registered in
+  `app/main.py` — `auth`, `users`, `jobs`, `applications`, `chat`
+  (including WebSocket streaming). Schemas in `app/schemas/`, auth in
+  `app/core/security.py` (Firebase phone-OTP verification, app-level JWT,
+  Redis-backed OTP rate limiting). Full pytest suite green, OpenAI and
+  Firebase fully mocked — no live calls, no keys needed to run it.
+- Job matching engine: `backend/app/services/matching.py` — weighted
   scoring (skills 40%, location 25%, salary 20%, employer rating 15%),
   returns a score plus a short Urdu reason. Tests in
   `backend/tests/test_matching.py`.
+- Found and fixed a real bug while live-testing the chatbot's search_jobs
+  tool: the city/category search filters matched exact strings only, so a
+  model saying "Lahore, Pakistan" instead of plain "Lahore" silently
+  returned zero jobs. Fixed in `app/core/search.py` — city names normalize
+  (strip trailing ", Pakistan"/"City"/etc.) then match exactly, to avoid
+  a worse bug a naive substring match would reintroduce (e.g. "Kot" would
+  match Sialkot, Kotri, and Kot Addu — three unrelated cities). Category
+  keeps a substring match since it doesn't have that collision risk.
 - Backend running in Docker: `docker compose up -d postgres redis mongo api`.
-- Next up: `app/services/chatbot.py` — Urdu system prompt plus OpenAI
-  function calling for `search_jobs`, `create_profile`, `apply_job`,
-  `get_skill_advice`.
+- Manual dev tools in `backend/scripts/` (not part of the pytest suite —
+  some make real, billed OpenAI calls): seed test job listings, a live
+  chatbot smoke test, and matching-engine diagnostics.
+- Next up: frontend chat screen with job cards.
 
 ## What does not exist
 
