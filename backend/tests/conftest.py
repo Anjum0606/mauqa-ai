@@ -184,8 +184,13 @@ class FakeAsyncSession:
         self.commit_count = 0
         self.rollback_count = 0
         self.raise_on_nested: Exception | None = None
+        # Every statement passed to execute(), in order — lets a test assert
+        # on the actual compiled SQL (e.g. an ilike pattern's wildcards)
+        # instead of just the canned rows execute() returns.
+        self.captured_stmts: list = []
 
-    async def execute(self, _stmt) -> FakeResult:
+    async def execute(self, stmt) -> FakeResult:
+        self.captured_stmts.append(stmt)
         if self._rows_sequence is not None:
             items = self._rows_sequence.pop(0) if self._rows_sequence else []
             return FakeResult(items)

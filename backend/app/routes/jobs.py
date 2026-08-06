@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
 from app.core.database import get_db
+from app.core.search import loose_ilike
 from app.core.security import get_current_user
 from app.models.application import Application
 from app.models.enums import JobType, UserType
@@ -103,11 +104,11 @@ async def list_jobs(
         .offset(offset)
     )
     if city:
-        stmt = stmt.where(JobListing.location_city.ilike(city.strip()))
+        stmt = stmt.where(loose_ilike(JobListing.location_city, city))
     if job_type is not None:
         stmt = stmt.where(JobListing.job_type == job_type)
     if category:
-        stmt = stmt.where(JobListing.category.ilike(category.strip()))
+        stmt = stmt.where(loose_ilike(JobListing.category, category))
     if salary_min is not None:
         stmt = stmt.where(JobListing.salary_max >= salary_min)
 

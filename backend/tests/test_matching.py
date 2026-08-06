@@ -110,6 +110,20 @@ def test_missing_coordinates_city_mismatch_scores_zero_location():
     assert reason == matching.REASON_LOCATION_CITY_MISMATCH
 
 
+def test_missing_coordinates_city_match_is_bidirectional_substring():
+    """Regression test: a search override like 'Lahore, Pakistan' fed into
+    worker.location_city must still score full marks against a job plainly
+    stored as 'Lahore' — this is the second half of the same bug the SQL
+    ilike fix addressed (services/matching.py's find_matches candidate
+    query returning the right rows isn't enough if scoring then zeroes
+    their location component right back out via an exact-match check)."""
+    worker = FakeUser(city="Lahore, Pakistan")
+    job = FakeJob(city="Lahore")
+    location_score, reason = matching._score_location(worker, job)
+    assert location_score == matching.LOCATION_WEIGHT
+    assert reason == matching.REASON_LOCATION_CITY_MATCH.format(city="Lahore")
+
+
 def test_salary_zero_when_worker_minimum_exceeds_job_maximum():
     worker = FakeUser(skills=["maid"], exp_min=Decimal("50000"), exp_max=Decimal("60000"))
     job = FakeJob(
@@ -194,3 +208,45 @@ def test_rating_below_threshold_has_no_praise_reason():
     score, reason = matching._score_rating(job)
     assert score == pytest.approx(matching.RATING_WEIGHT * 0.4)
     assert reason == ""
+
+
+# ---------------------------------------------------------------------------
+# find_matches — the DB-backed search path used by chatbot.py's search_jobs
+# ---------------------------------------------------------------------------
+
+
+class _CapturingSession:
+    """Records the statement find_matches builds, without touching a real
+    database — lets a test assert on the compiled SQL (e.g. an ilike
+    pattern's wildcards) instead of just canned rows."""
+
+    def __init__(self):
+        self.captured_stmt = None
+
+    async def execute(self, stmt):
+        self.captured_stmt = stmt
+        return SimpleNamespace(scalars=lambda: SimpleNamespace(all=lambda: []))
+
+
+@pytest.mark.asyncio
+async def test_find_matches_city_filter_is_substring_not_exact_match():
+    """Regression test: a tool-calling model saying 'Lahore, Pakistan' must
+    still match a plain 'Lahore' listing — ilike() with no wildcards is an
+    exact match and would silently return zero jobs (this is exactly what
+    happened live: search_jobs returned nothing despite matching listings
+    existing, until this fix)."""
+    from sqlalchemy.dialects import postgresql
+
+    session = _CapturingSession()
+    worker = FakeUser(city="Lahore")
+
+    await matching.find_matches(session, worker, city="Lahore, Pakistan")
+
+    compiled = str(
+        session.captured_stmt.compile(dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True})
+    )
+    # Bidirectional: wrapping only the search term in wildcards can't match
+    # a shorter stored value ("Lahore"), so the column must be checked the
+    # other way too — see app/core/search.py's loose_ilike.
+    assert "concat" in compiled.lower()
+    assert "Lahore, Pakistan" in compiled

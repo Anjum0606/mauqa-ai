@@ -95,6 +95,32 @@ async def test_list_jobs_returns_active_jobs():
     assert body[0]["id"] == str(job.id)
 
 
+@pytest.mark.asyncio
+async def test_list_jobs_city_and_category_filters_are_substring_not_exact_match():
+    """Regression test: 'Lahore, Pakistan' or 'Lahore City' must still match
+    a plain 'Lahore' listing — ilike() with no wildcards is an exact match
+    and would silently return zero jobs. See services/matching.py's
+    find_matches for the same fix on the chatbot's search path."""
+    from sqlalchemy.dialects import postgresql
+
+    employer = make_user(user_type=UserType.EMPLOYER)
+    db = FakeAsyncSession(rows=[])
+    app = _build_app(db, employer)
+
+    async with await _client(app) as client:
+        response = await client.get("/jobs", params={"city": "Lahore, Pakistan", "category": "driver jobs"})
+
+    assert response.status_code == 200
+    compiled = str(
+        db.captured_stmts[0].compile(dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True})
+    )
+    # Bidirectional — see app/core/search.py's loose_ilike docstring.
+    assert compiled.lower().count("concat") == 2  # one for city, one for category
+    assert "Lahore, Pakistan" in compiled
+    assert "driver jobs" in compiled
+    assert "%driver jobs%" in compiled
+
+
 # ---------------------------------------------------------------------------
 # get / patch / delete
 # ---------------------------------------------------------------------------
