@@ -13,7 +13,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { ConfirmationResult } from 'firebase/auth';
 
+import { verifyOtp } from '../mauqa/api';
 import { confirmOtp, sendOtp } from '../mauqa/auth';
+import { saveToken } from '../mauqa/session';
 import { colors, radius, spacing, TOUCH } from '../mauqa/theme';
 
 // -------------------------------------------------------------------
@@ -74,7 +76,18 @@ export default function LoginScreen() {
     setError('');
     setSending(true);
     try {
-      await confirmOtp(confirmation, otp);
+      const user = await confirmOtp(confirmation, otp);
+      try {
+        const idToken = await user.getIdToken();
+        const { accessToken } = await verifyOtp(idToken);
+        await saveToken(accessToken);
+      } catch (backendError) {
+        // Firebase login succeeded even if our backend didn't answer —
+        // don't strand the user on this screen over a network hiccup.
+        // Anything that needs a session later (save profile, apply)
+        // will just prompt login again at that point.
+        console.error('Backend session exchange failed:', backendError);
+      }
       router.back();
     } catch (err) {
       setError((err as Error).message);

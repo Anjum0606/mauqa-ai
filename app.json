@@ -1,42 +1,43 @@
-﻿{
-    "expo":  {
-                 "name":  "Mauqa.ai",
-                 "slug":  "mauqa-ai",
-                 "version":  "1.0.0",
-                 "orientation":  "portrait",
-                 "icon":  "./assets/icon.png",
-                 "scheme":  "mauqaai",
-                 "userInterfaceStyle":  "light",
-                 "ios":  {
-                             "icon":  "./assets/expo.icon"
-                         },
-                 "android":  {
-                                 "predictiveBackGestureEnabled":  false,
-                                 "package":  "com.mauqaai.app",
-                                 "adaptiveIcon":  {
-                                                      "foregroundImage":  "./assets/adaptive-icon.png",
-                                                      "backgroundColor":  "#FFFFFF"
-                                                  }
-                             },
-                 "web":  {
-                             "output":  "static",
-                             "favicon":  "./assets/favicon.png"
-                         },
-                 "plugins":  [
-                                 "expo-router",
-                                 [
-                                     "expo-splash-screen",
-                                     {
-                                         "image":  "./assets/splash-icon.png",
-                                         "imageWidth":  220,
-                                         "resizeMode":  "contain",
-                                         "backgroundColor":  "#FFFFFF"
-                                     }
-                                 ]
-                             ],
-                 "experiments":  {
-                                     "typedRoutes":  true,
-                                     "reactCompiler":  true
-                                 }
-             }
+{
+  "expo": {
+    "name": "Mauqa.ai",
+    "slug": "mauqa-ai",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "scheme": "mauqaai",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "icon": "./assets/expo.icon"
+    },
+    "android": {
+      "predictiveBackGestureEnabled": false,
+      "package": "com.mauqaai.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#FFFFFF"
+      }
+    },
+    "web": {
+      "output": "static",
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 220,
+          "resizeMode": "contain",
+          "backgroundColor": "#FFFFFF"
+        }
+      ],
+      "expo-secure-store"
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    }
+  }
 }

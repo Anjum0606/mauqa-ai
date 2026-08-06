@@ -1,11 +1,17 @@
+import { getToken } from './session';
 import { AssistantReply, Job, Message, Profile, Step } from './types';
 
 // -------------------------------------------------------------------
-// Talks to the FastAPI backend (see docs/API.md). Every function here
-// throws on anything unexpected — timeout, dropped connection, a bad
-// status code, or a response that doesn't match the contract. It never
-// returns a partial or guessed result; chatService.ts decides what to
-// do with the failure (fall back to assistant.ts).
+// Talks to the FastAPI backend. Every function here throws on anything
+// unexpected — timeout, dropped connection, a bad status code, or a
+// response that doesn't match the contract. It never returns a partial
+// or guessed result; chatService.ts decides what to do with the
+// failure (fall back to assistant.ts).
+//
+// NOTE: fetchGreeting/sendMessage below call a step-wizard contract
+// (docs/API.md) the backend never implemented — the real backend is a
+// free-form AI chat instead. They're superseded by the chat session
+// functions further down, wired up in a later step.
 // -------------------------------------------------------------------
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8000';
@@ -34,13 +40,23 @@ function asSalaryType(value: unknown): Job['salaryType'] {
   return value as Job['salaryType'];
 }
 
-async function fetchWithTimeout(path: string, options: RequestInit): Promise<unknown> {
+async function fetchWithTimeout(
+  path: string,
+  options: RequestInit,
+  { auth = false }: { auth?: boolean } = {}
+): Promise<unknown> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
 
+  const headers = new Headers(options.headers);
+  if (auth) {
+    const token = await getToken();
+    if (token) headers.set('Authorization', `Bearer ${token}`);
+  }
+
   let response: Response;
   try {
-    response = await fetch(`${API_BASE_URL}${path}`, { ...options, signal: controller.signal });
+    response = await fetch(`${API_BASE_URL}${path}`, { ...options, headers, signal: controller.signal });
   } catch {
     throw new Error(`Network request failed: ${path}`);
   } finally {
@@ -151,4 +167,25 @@ export async function sendMessage(
     body: JSON.stringify({ session_id: sessionId, step, message, profile }),
   })) as RawChatResponse;
   return toReply(raw);
+}
+
+// ---------------------------------------------------------------------
+// Auth — exchanges a Firebase ID token (from auth.ts, after the phone-OTP
+// challenge completes) for the backend's own session JWT. Everything
+// else in this file that needs a login calls fetchWithTimeout with
+// `{ auth: true }`, which attaches this token from session.ts.
+// ---------------------------------------------------------------------
+
+type RawVerifyOtpResponse = {
+  access_token: string;
+  user: { id: string };
+};
+
+export async function verifyOtp(idToken: string): Promise<{ accessToken: string; userId: string }> {
+  const raw = (await fetchWithTimeout('/api/v1/auth/verify-otp', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id_token: idToken }),
+  })) as RawVerifyOtpResponse;
+  return { accessToken: raw.access_token, userId: raw.user.id };
 }
