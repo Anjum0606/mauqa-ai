@@ -138,7 +138,32 @@ no Urdu glyphs — `docs/BRAND.md` explains why.
 - Manual dev tools in `backend/scripts/` (not part of the pytest suite —
   some make real, billed OpenAI calls): seed test job listings, a live
   chatbot smoke test, and matching-engine diagnostics.
-- Next up: frontend chat screen with job cards.
+- Frontend now wired to the real backend end to end (`docs/API.md`
+  deleted — it documented a step-wizard chat contract that was never
+  built; the real chat is session + message endpoints, see
+  `app/routes/chat.py` and `src/mauqa/chatService.ts`):
+  - Auth bridge: Firebase ID token exchanged for the backend's own JWT
+    via `POST /auth/verify-otp` right after phone-OTP confirms, stored
+    in `expo-secure-store` (`src/mauqa/session.ts`).
+  - Onboarding wizard gained a city step (Lahore, Karachi, Islamabad,
+    Faisalabad, Multan, or type your own) — defaulting to Lahore would
+    have silently sent every other city's worker the wrong jobs.
+  - The profile the wizard builds is saved for real via
+    `PATCH /users/{id}` once confirmed (`src/mauqa/profileSync.ts`),
+    prompting login first if needed — skippable, retried automatically
+    the next time the user does log in.
+  - Once onboarding confirms, the chat screen switches into the real
+    AI chat (`POST /chat/sessions` + `.../messages`) instead of the
+    scripted wizard. Any failure — network down, or simply not logged
+    in — falls back to the existing local wizard logic unchanged.
+  - `employer_rating`/`employer_review_count` added to the backend's
+    job schemas (`JobRead`, `JobListItem`, `JobCardOut`) and rendered
+    on real job cards — a worker's main defense against fake job ads.
+  - Real apply: backend-sourced job cards call `POST /applications`;
+    local sample jobs keep the offline canned confirmation. A failed
+    real apply shows an honest error rather than a fake success.
+- Next up: not yet decided — first, verify all of the above end to end
+  on a real Android device via Expo Go.
 
 ## What does not exist
 
