@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
 from app.core.config import settings
-from app.core.search import loose_contains, loose_ilike
+from app.core.search import city_ilike, city_matches
 from app.models.enums import JobType
 from app.models.job import JobListing
 from app.models.user import User
@@ -99,10 +99,11 @@ def _score_location(worker: User, job: JobListing) -> tuple[float, str]:
         return LOCATION_WEIGHT * fraction, REASON_LOCATION_CLOSE.format(distance=distance_km)
 
     # Missing coordinates on one or both sides — fall back to city match.
-    # Bidirectional, not exact — see app/core/search.py's loose_contains:
-    # a search override like "Lahore, Pakistan" must still match a job
-    # plainly stored as "Lahore".
-    if loose_contains(worker.location_city, job.location_city):
+    # Normalized-exact, not substring — see app/core/search.py's
+    # city_matches: a search override like "Lahore, Pakistan" must still
+    # match a job plainly stored as "Lahore", but "Kot" must not match
+    # Sialkot or Kotri.
+    if city_matches(worker.location_city, job.location_city):
         return LOCATION_WEIGHT, REASON_LOCATION_CITY_MATCH.format(city=job.location_city)
     return 0.0, REASON_LOCATION_CITY_MISMATCH
 
@@ -265,7 +266,7 @@ async def find_matches(
         .limit(_CANDIDATE_POOL_SIZE)
     )
     if city:
-        stmt = stmt.where(loose_ilike(JobListing.location_city, city))
+        stmt = stmt.where(city_ilike(JobListing.location_city, city))
     if job_type is not None:
         stmt = stmt.where(JobListing.job_type == job_type)
     if salary_min is not None:

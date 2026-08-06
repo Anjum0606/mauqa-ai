@@ -110,18 +110,30 @@ def test_missing_coordinates_city_mismatch_scores_zero_location():
     assert reason == matching.REASON_LOCATION_CITY_MISMATCH
 
 
-def test_missing_coordinates_city_match_is_bidirectional_substring():
+def test_missing_coordinates_city_match_normalizes_embellishment():
     """Regression test: a search override like 'Lahore, Pakistan' fed into
     worker.location_city must still score full marks against a job plainly
     stored as 'Lahore' — this is the second half of the same bug the SQL
-    ilike fix addressed (services/matching.py's find_matches candidate
-    query returning the right rows isn't enough if scoring then zeroes
-    their location component right back out via an exact-match check)."""
+    filter fix addressed (find_matches's candidate query returning the
+    right rows isn't enough if scoring then zeroes their location
+    component right back out via an exact-match check)."""
     worker = FakeUser(city="Lahore, Pakistan")
     job = FakeJob(city="Lahore")
     location_score, reason = matching._score_location(worker, job)
     assert location_score == matching.LOCATION_WEIGHT
     assert reason == matching.REASON_LOCATION_CITY_MATCH.format(city="Lahore")
+
+
+def test_missing_coordinates_city_match_rejects_short_fragment_false_positive():
+    """Plain substring matching was tried first and rejected for exactly
+    this: "Kot" is a substring of Sialkot, Kotri, and Kot Addu — three
+    real, unrelated Pakistani cities — so a worker/search city of "Kot"
+    must NOT score a location match against a job in Sialkot."""
+    worker = FakeUser(city="Kot")
+    job = FakeJob(city="Sialkot")
+    location_score, reason = matching._score_location(worker, job)
+    assert location_score == 0.0
+    assert reason == matching.REASON_LOCATION_CITY_MISMATCH
 
 
 def test_salary_zero_when_worker_minimum_exceeds_job_maximum():
@@ -229,12 +241,13 @@ class _CapturingSession:
 
 
 @pytest.mark.asyncio
-async def test_find_matches_city_filter_is_substring_not_exact_match():
+async def test_find_matches_city_filter_normalizes_before_exact_match():
     """Regression test: a tool-calling model saying 'Lahore, Pakistan' must
-    still match a plain 'Lahore' listing — ilike() with no wildcards is an
-    exact match and would silently return zero jobs (this is exactly what
-    happened live: search_jobs returned nothing despite matching listings
-    existing, until this fix)."""
+    still match a plain 'Lahore' listing (this is exactly what happened
+    live: search_jobs returned nothing despite matching listings existing),
+    but the filter must not become a bare substring match to get there —
+    see app/core/search.py's city_ilike/normalize_city for why a naive
+    substring match ("Kot" hitting Sialkot/Kotri) was rejected."""
     from sqlalchemy.dialects import postgresql
 
     session = _CapturingSession()
@@ -245,8 +258,5 @@ async def test_find_matches_city_filter_is_substring_not_exact_match():
     compiled = str(
         session.captured_stmt.compile(dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True})
     )
-    # Bidirectional: wrapping only the search term in wildcards can't match
-    # a shorter stored value ("Lahore"), so the column must be checked the
-    # other way too — see app/core/search.py's loose_ilike.
-    assert "concat" in compiled.lower()
-    assert "Lahore, Pakistan" in compiled
+    assert "'Lahore'" in compiled  # normalized down to the bare city name
+    assert "%" not in compiled  # exact match, not a substring/wildcard match

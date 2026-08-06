@@ -96,11 +96,12 @@ async def test_list_jobs_returns_active_jobs():
 
 
 @pytest.mark.asyncio
-async def test_list_jobs_city_and_category_filters_are_substring_not_exact_match():
-    """Regression test: 'Lahore, Pakistan' or 'Lahore City' must still match
-    a plain 'Lahore' listing — ilike() with no wildcards is an exact match
-    and would silently return zero jobs. See services/matching.py's
-    find_matches for the same fix on the chatbot's search path."""
+async def test_list_jobs_city_filter_normalizes_embellishment_to_exact_match():
+    """Regression test: 'Lahore, Pakistan' must still match a plain
+    'Lahore' listing, via normalization down to the bare city name — not
+    via a bidirectional substring match, which would let a short fragment
+    like "Kot" collide with unrelated cities (Sialkot, Kotri). See
+    app/core/search.py's city_ilike/normalize_city."""
     from sqlalchemy.dialects import postgresql
 
     employer = make_user(user_type=UserType.EMPLOYER)
@@ -108,15 +109,36 @@ async def test_list_jobs_city_and_category_filters_are_substring_not_exact_match
     app = _build_app(db, employer)
 
     async with await _client(app) as client:
-        response = await client.get("/jobs", params={"city": "Lahore, Pakistan", "category": "driver jobs"})
+        response = await client.get("/jobs", params={"city": "Lahore, Pakistan"})
 
     assert response.status_code == 200
     compiled = str(
         db.captured_stmts[0].compile(dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True})
     )
-    # Bidirectional — see app/core/search.py's loose_ilike docstring.
-    assert compiled.lower().count("concat") == 2  # one for city, one for category
-    assert "Lahore, Pakistan" in compiled
+    assert "'Lahore'" in compiled
+    assert "%" not in compiled  # exact match on the normalized name, not a substring match
+
+
+@pytest.mark.asyncio
+async def test_list_jobs_category_filter_is_still_a_loose_substring_match():
+    """Unlike city, category is free text with no name-collision risk, so
+    it keeps the bidirectional substring match — see app/core/search.py's
+    loose_ilike docstring for why the two fields are treated differently."""
+    from sqlalchemy.dialects import postgresql
+
+    employer = make_user(user_type=UserType.EMPLOYER)
+    db = FakeAsyncSession(rows=[])
+    app = _build_app(db, employer)
+
+    async with await _client(app) as client:
+        response = await client.get("/jobs", params={"category": "driver jobs"})
+
+    assert response.status_code == 200
+    compiled = str(
+        db.captured_stmts[0].compile(dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True})
+    )
+    assert "concat" in compiled.lower()
+    assert "driver jobs" in compiled
     assert "driver jobs" in compiled
     assert "%driver jobs%" in compiled
 
