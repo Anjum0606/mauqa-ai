@@ -119,6 +119,11 @@ class FakeResult:
     def scalar_one_or_none(self):
         return self._items[0] if self._items else None
 
+    def scalar_one(self):
+        if not self._items:
+            raise ValueError("FakeResult.scalar_one() called with no rows queued")
+        return self._items[0]
+
 
 class _FakeNestedTransaction:
     """Stands in for AsyncSession.begin_nested(). Set
