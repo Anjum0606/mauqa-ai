@@ -235,12 +235,15 @@ export function respond(step: Step, input: string, profile: Profile): AssistantR
   }
 }
 
-export function applied(job: Job, profile: Profile): Message[] {
-  const score = Math.min(96, scoreJob(job, profile) + 25);
+// Only ever called for sample jobs (job.source !== 'backend') — index.tsx
+// routes 'backend' jobs through the real apply flow instead (api.ts's
+// applyToJob). No application is actually sent here, so this must never
+// claim one was — see JobCard's "نمونہ کام" badge for the matching UI
+// signal.
+export function applied(job: Job, _profile: Profile): Message[] {
   return [
-    text('ai', '✅ آپ کی درخواست بھیج دی گئی!'),
-    text('ai', `📊 اس کام کے لیے آپ کا میچ اسکور ${score}% ہے۔ اچھا موقع ہے!`),
-    text('ai', 'آجر کا جواب ۲۴ سے ۴۸ گھنٹے میں آ جائے گا۔ میں فوراً اطلاع دوں گا۔'),
+    text('ai', `یہ ایک نمونہ کام ہے — "${job.titleUrdu}" کے لیے کوئی درخواست نہیں بھیجی گئی۔`),
+    text('ai', 'حقیقی نوکریاں دیکھنے کے لیے بات چیت جاری رکھیں۔'),
   ];
 }
 

@@ -18,8 +18,18 @@ function locationLine(job: Job): string {
 }
 
 export default function JobCard({ job, applied, onApply }: Props) {
+  // Sample jobs (jobs.ts) are a local, offline demo — no real listing or
+  // employer behind them. The badge and button copy must never look like
+  // a real application went anywhere; only 'backend' jobs actually do.
+  const isSample = job.source !== 'backend';
+
   return (
     <View style={styles.card}>
+      {isSample ? (
+        <View style={styles.sampleBadge}>
+          <Text style={styles.sampleBadgeText}>نمونہ کام</Text>
+        </View>
+      ) : null}
       <Text style={styles.title}>{job.titleUrdu}</Text>
       <Text style={styles.meta}>📍 {locationLine(job)}</Text>
       <Text style={styles.salary}>💰 {job.salaryLabel}</Text>
@@ -36,9 +46,13 @@ export default function JobCard({ job, applied, onApply }: Props) {
         onPress={() => onApply(job)}
         disabled={applied}
         accessibilityRole="button"
-        accessibilityLabel={applied ? 'درخواست بھیج دی گئی' : 'اپلائی کریں'}
+        accessibilityLabel={
+          applied ? (isSample ? 'دیکھ لیا' : 'درخواست بھیج دی گئی') : isSample ? 'نمونہ دیکھیں' : 'اپلائی کریں'
+        }
       >
-        <Text style={styles.buttonText}>{applied ? '✓ درخواست بھیج دی' : 'اپلائی کریں'}</Text>
+        <Text style={styles.buttonText}>
+          {applied ? (isSample ? '✓ دیکھ لیا' : '✓ درخواست بھیج دی') : isSample ? 'نمونہ دیکھیں' : 'اپلائی کریں'}
+        </Text>
       </TouchableOpacity>
     </View>
   );
@@ -52,6 +66,20 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
     padding: spacing.lg,
     marginBottom: spacing.sm,
+  },
+  sampleBadge: {
+    alignSelf: 'flex-end',
+    backgroundColor: colors.card,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.line,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+    marginBottom: spacing.xs,
+  },
+  sampleBadgeText: {
+    fontSize: 11,
+    color: colors.muted,
   },
   title: {
     fontSize: 17,

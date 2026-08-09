@@ -178,8 +178,9 @@ export default function ChatScreen() {
     if (appliedIds.includes(job.id)) return;
 
     if (job.source !== 'backend') {
-      // Sample/offline job — no real listing behind it, keep the local
-      // canned confirmation, no network call.
+      // Sample/offline job — no real listing behind it, no network call,
+      // and appliedMessages() below is honest that nothing was sent (see
+      // JobCard's "نمونہ کام" badge for the matching visual signal).
       setAppliedIds((prev) => [...prev, job.id]);
       setMessages((prev) => [...prev, ...appliedMessages(job, profile)]);
       return;
