@@ -75,6 +75,14 @@ def _score_skills(worker: User, job: JobListing) -> tuple[float, str]:
 
     matched = worker.skill_names & required
     if not matched:
+        # A worker/search rarely names the exact duty-tag vocabulary jobs
+        # are stored with (e.g. "driving") — they name the job itself
+        # ("driver"). Case-insensitive exact match against the job's
+        # category, same match-exactly-not-substring approach as city
+        # names in app/core/search.py, so "driver" doesn't also match
+        # every job that happens to mention driving in passing.
+        if job.category.strip().lower() in worker.skill_names:
+            return SKILLS_WEIGHT, REASON_SKILLS_ALL
         return 0.0, REASON_SKILLS_NONE
 
     fraction = len(matched) / len(required)

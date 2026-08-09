@@ -43,6 +43,7 @@ class FakeJob:
         salary_min=Decimal("0"),
         salary_max=Decimal("0"),
         employer_rating=Decimal("0"),
+        category="",
     ):
         self._required = required_skills or []
         self.location_lat = lat
@@ -51,6 +52,7 @@ class FakeJob:
         self.salary_min = salary_min
         self.salary_max = salary_max
         self.employer = SimpleNamespace(rating=employer_rating)
+        self.category = category
 
     @property
     def required_skill_names(self):
@@ -188,6 +190,32 @@ def test_skills_no_requirements_is_full_marks():
     score, reason = matching._score_skills(worker, job)
     assert score == matching.SKILLS_WEIGHT
     assert reason == ""
+
+
+def test_skills_no_exact_overlap_falls_back_to_category_match():
+    """Regression test: a worker (or a tool-calling model) names the job
+    itself ('driver') rather than the internal duty-tag vocabulary jobs are
+    actually stored with ('driving') — this is exactly what happened live,
+    search_jobs returning zero matches for a worker asking for driver jobs
+    while active driver jobs existed, because 'driver' was never a member of
+    any job's required_skill_names. A category match should count as full
+    marks, not be silently invisible."""
+    worker = FakeUser(skills=["driver"])
+    job = FakeJob(required_skills=["driving"], category="driver")
+    score, reason = matching._score_skills(worker, job)
+    assert score == matching.SKILLS_WEIGHT
+    assert reason == matching.REASON_SKILLS_ALL
+
+
+def test_skills_no_exact_overlap_and_no_category_match_scores_zero():
+    """The category fallback must not become a substring/loose match — an
+    unrelated skill and an unrelated category both failing to match should
+    still score zero, same as before the fallback existed."""
+    worker = FakeUser(skills=["electrician"])
+    job = FakeJob(required_skills=["driving"], category="driver")
+    score, reason = matching._score_skills(worker, job)
+    assert score == 0.0
+    assert reason == matching.REASON_SKILLS_NONE
 
 
 def test_location_full_marks_within_five_km():

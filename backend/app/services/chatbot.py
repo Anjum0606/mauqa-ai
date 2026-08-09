@@ -586,6 +586,11 @@ class ChatbotService:
             except json.JSONDecodeError:
                 logger.warning("chatbot.tool_bad_arguments", tool=name, raw=call.function.arguments)
                 args = {}
+            else:
+                # Only the outcome (job_ids, etc.) was ever visible after
+                # the fact — reconstructing what the model actually asked
+                # for took a DB trace instead of a log lookup.
+                logger.info("chatbot.tool_call", tool=name, user_id=str(user.id), args=args)
 
             if name == "search_jobs":
                 result_text, cards = await self._tool_search_jobs(db, user, args)
