@@ -1,4 +1,4 @@
-import * as SecureStore from 'expo-secure-store';
+import * as secureStorage from './secureStorage';
 
 // -------------------------------------------------------------------
 // Storage for the backend's app-level session (JWT + the user's own
@@ -27,7 +27,7 @@ let memorySession: Session | null = null;
 export async function saveSession(session: Session): Promise<void> {
   memorySession = session;
   try {
-    await SecureStore.setItemAsync(SESSION_KEY, JSON.stringify(session));
+    await secureStorage.setItemAsync(SESSION_KEY, JSON.stringify(session));
   } catch (error) {
     console.error('Failed to persist session:', error);
   }
@@ -36,7 +36,7 @@ export async function saveSession(session: Session): Promise<void> {
 export async function getSession(): Promise<Session | null> {
   if (memorySession) return memorySession;
   try {
-    const raw = await SecureStore.getItemAsync(SESSION_KEY);
+    const raw = await secureStorage.getItemAsync(SESSION_KEY);
     memorySession = raw ? (JSON.parse(raw) as Session) : null;
     return memorySession;
   } catch (error) {
@@ -48,7 +48,7 @@ export async function getSession(): Promise<Session | null> {
 export async function clearSession(): Promise<void> {
   memorySession = null;
   try {
-    await SecureStore.deleteItemAsync(SESSION_KEY);
+    await secureStorage.deleteItemAsync(SESSION_KEY);
   } catch (error) {
     console.error('Failed to clear session:', error);
   }

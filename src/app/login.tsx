@@ -30,6 +30,17 @@ import { colors, radius, spacing, TOUCH } from '../mauqa/theme';
 const COUNTRY_CODE = '+92';
 const RESEND_SECONDS = 30;
 
+// Reached both by tapping "skip" and after a successful OTP confirm.
+// There's no guaranteed prior screen in history (e.g. a deep link straight
+// into /login), so router.back() alone can fail with GO_BACK unhandled.
+function goBackOrHome(router: ReturnType<typeof useRouter>) {
+  if (router.canGoBack()) {
+    router.back();
+  } else {
+    router.replace('/');
+  }
+}
+
 type Step = 'phone' | 'otp';
 
 const REASON_TEXT: Record<string, string> = {
@@ -98,7 +109,7 @@ export default function LoginScreen() {
         // will just prompt login again at that point.
         console.error('Backend session exchange failed:', backendError);
       }
-      router.back();
+      goBackOrHome(router);
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -120,7 +131,7 @@ export default function LoginScreen() {
 
       <View style={styles.topRow}>
         <TouchableOpacity
-          onPress={() => router.back()}
+          onPress={() => goBackOrHome(router)}
           accessibilityRole="button"
           accessibilityLabel="چیٹ پر واپس جائیں"
         >
