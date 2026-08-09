@@ -85,7 +85,6 @@ export default function ChatScreen() {
       setQuickReplies(first.quickReplies);
       setStep(first.nextStep);
       setProfile(first.profile);
-      setOnline(isOnline());
     })();
   }, []);
 
@@ -117,7 +116,6 @@ export default function ChatScreen() {
     setQuickReplies(reply.quickReplies);
     setStep(reply.nextStep);
     setProfile(reply.profile);
-    setOnline(isOnline());
     setThinking(false);
 
     if (step === 'confirm' && reply.nextStep === 'browsing') {
@@ -208,9 +206,11 @@ export default function ChatScreen() {
           </Text>
           <Text style={styles.headerSub}>روزگار ساتھی</Text>
         </View>
-        <View style={[styles.online, !online && styles.offline]}>
-          <Text style={styles.onlineText}>{online ? STATUS_ONLINE : STATUS_OFFLINE}</Text>
-        </View>
+        {mode === 'chat' && (
+          <View style={[styles.online, !online && styles.offline]}>
+            <Text style={styles.onlineText}>{online ? STATUS_ONLINE : STATUS_OFFLINE}</Text>
+          </View>
+        )}
       </View>
 
       <KeyboardAvoidingView

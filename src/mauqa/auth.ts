@@ -39,6 +39,9 @@ function toUrduMessage(error: unknown): string {
     typeof error === 'object' && error !== null && 'code' in error
       ? String((error as { code: unknown }).code)
       : undefined;
+  if (!code || !ERROR_MESSAGES[code]) {
+    console.error('Unmapped Firebase auth error:', error);
+  }
   return (code && ERROR_MESSAGES[code]) || DEFAULT_ERROR_MESSAGE;
 }
 
