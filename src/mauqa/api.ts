@@ -12,15 +12,50 @@ import { Job, Message } from './types';
 // failure (fall back to assistant.ts).
 // -------------------------------------------------------------------
 
+// A bare LAN IP, e.g. "192.168.1.6" — the only shape of hostUri this file
+// knows how to turn into a backend URL by swapping the port.
+const LAN_IP_PATTERN = /^\d{1,3}(\.\d{1,3}){3}$/;
+
 // Web talks to the backend over localhost. A device (Expo Go) can't reach
 // "localhost" — that resolves to the phone itself — so derive the dev
 // machine's LAN IP from the same host Expo Go already used to load the
 // bundle, instead of hand-editing it into .env per network.
+//
+// Two cases where that derivation can't produce a working URL, and must
+// not fail silently as an indistinguishable "backend is down" error:
+//   - Expo tunnel mode (`npx expo start --tunnel`): hostUri is a tunnel
+//     hostname (e.g. "xxxx.exp.direct"), not a LAN IP. Swapping its port
+//     for 8000 builds a URL that looks plausible but can't reach anything
+//     — the tunnel only forwards Metro's own port, not arbitrary others.
+//   - A production/EAS build with no dev server at all: hostUri is
+//     undefined, so this falls back to EXPO_PUBLIC_API_URL from .env —
+//     today that's one developer's home LAN IP, unreachable off that LAN.
+// Both cases log clearly so a "wrong URL" is diagnosable from the console
+// instead of looking identical to the backend actually being down.
 function resolveApiBaseUrl(): string {
   if (Platform.OS === 'web') return 'http://localhost:8000';
-  const lanHost = Constants.expoConfig?.hostUri?.split(':')[0];
-  if (lanHost) return `http://${lanHost}:8000`;
-  return process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8000';
+
+  const hostUri = Constants.expoConfig?.hostUri;
+  const lanHost = hostUri?.split(':')[0];
+  if (lanHost && LAN_IP_PATTERN.test(lanHost)) {
+    return `http://${lanHost}:8000`;
+  }
+  if (hostUri) {
+    console.warn(
+      `[api] Constants.expoConfig.hostUri ("${hostUri}") isn't a plain LAN IP — ` +
+        'likely Expo tunnel mode, where the backend URL cannot be derived this way. ' +
+        'Falling back to EXPO_PUBLIC_API_URL, which will not work over a tunnel either ' +
+        'unless the backend itself is separately tunneled/reachable.'
+    );
+  }
+
+  const fallback = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8000';
+  console.warn(
+    `[api] No usable hostUri (production build or dev server not detected) — ` +
+      `using fallback API URL "${fallback}" from EXPO_PUBLIC_API_URL/.env. ` +
+      'Verify this host is actually reachable from this device before assuming the backend is down.'
+  );
+  return fallback;
 }
 
 const API_BASE_URL = resolveApiBaseUrl();
@@ -61,11 +96,15 @@ async function fetchWithTimeout(
     if (session) headers.set('Authorization', `Bearer ${session.accessToken}`);
   }
 
+  const url = `${API_BASE_URL}${path}`;
   let response: Response;
   try {
-    response = await fetch(`${API_BASE_URL}${path}`, { ...options, headers, signal: controller.signal });
+    response = await fetch(url, { ...options, headers, signal: controller.signal });
   } catch {
-    throw new Error(`Network request failed: ${path}`);
+    // The full URL, not just the path — a wrong host (tunnel mode, stale
+    // fallback IP, see resolveApiBaseUrl) must be visible here, not look
+    // identical to the backend genuinely being unreachable.
+    throw new Error(`Network request failed: ${url}`);
   } finally {
     clearTimeout(timer);
   }
