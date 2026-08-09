@@ -8,6 +8,7 @@ import {
 } from 'firebase/auth';
 import { Platform } from 'react-native';
 
+import { ApiError, sendOtpRequest } from './api';
 import { auth } from './firebase';
 
 // -------------------------------------------------------------------
@@ -78,10 +79,30 @@ function getRecaptchaVerifier(): RecaptchaVerifier {
   return recaptchaVerifier;
 }
 
+// Gate before Firebase's own SMS challenge — POST /auth/send-otp is the
+// only server-side defense against OTP/SMS-bombing (a Redis-backed
+// per-phone-number rate limit, see backend/app/core/security.py). Only an
+// explicit 429 (rate-limited) blocks the send; any other failure (offline,
+// backend unreachable) fails open — same "don't strand the user over a
+// network hiccup" philosophy login.tsx already applies to the backend
+// session exchange after OTP confirms.
+async function enforceServerRateLimit(phoneNumber: string): Promise<void> {
+  try {
+    await sendOtpRequest(phoneNumber);
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 429) {
+      const detail = error.detail as { message_urdu?: string } | undefined;
+      throw new Error(detail?.message_urdu || ERROR_MESSAGES['auth/too-many-requests']);
+    }
+    console.error('OTP rate-limit check failed (continuing):', error);
+  }
+}
+
 export async function sendOtp(phoneNumber: string): Promise<ConfirmationResult> {
   if (!auth) {
     throw new Error(ERROR_MESSAGES['app/unavailable']);
   }
+  await enforceServerRateLimit(phoneNumber);
   try {
     const verifier = getRecaptchaVerifier();
     return await withTimeout(signInWithPhoneNumber(auth, phoneNumber, verifier), OTP_TIMEOUT_MS);

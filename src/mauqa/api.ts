@@ -31,6 +31,22 @@ let counter = 0;
 // a fallback can happen mid-conversation, mixing messages from both.
 const id = () => `a${Date.now()}_${counter++}`;
 
+// Carries the HTTP status and parsed error body so a caller can react
+// differently to specific failures (e.g. auth.ts distinguishing a 429
+// rate-limit response from a generic network/server failure) without
+// every other caller needing to change — `.message` stays the same
+// string `Error` always had here.
+export class ApiError extends Error {
+  status: number;
+  detail: unknown;
+  constructor(message: string, status: number, detail: unknown) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.detail = detail;
+  }
+}
+
 async function fetchWithTimeout(
   path: string,
   options: RequestInit,
@@ -55,7 +71,17 @@ async function fetchWithTimeout(
   }
 
   if (!response.ok) {
-    throw new Error(`API returned ${response.status}: ${path}`);
+    // FastAPI's default error shape is {"detail": {...}} — unwrap it so
+    // ApiError.detail is directly the {error, message_urdu, ...} payload
+    // callers actually want, not the outer envelope.
+    let detail: unknown;
+    try {
+      const body: unknown = await response.json();
+      detail = body && typeof body === 'object' && 'detail' in body ? (body as { detail: unknown }).detail : body;
+    } catch {
+      detail = undefined;
+    }
+    throw new ApiError(`API returned ${response.status}: ${path}`, response.status, detail);
   }
 
   return response.json();
@@ -67,6 +93,19 @@ async function fetchWithTimeout(
 // else in this file that needs a login calls fetchWithTimeout with
 // `{ auth: true }`, which attaches this token from session.ts.
 // ---------------------------------------------------------------------
+
+// Gate before auth.ts triggers Firebase's own SMS challenge — the only
+// server-side defense against OTP/SMS-bombing (Redis-backed rate limit,
+// see backend/app/core/security.py's enforce_otp_rate_limit). Throws
+// ApiError with status 429 and a ready-to-show Urdu message in
+// `detail.message_urdu` once a phone number exceeds the hourly limit.
+export async function sendOtpRequest(phoneNumber: string): Promise<void> {
+  await fetchWithTimeout('/api/v1/auth/send-otp', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ phone_number: phoneNumber }),
+  });
+}
 
 type RawVerifyOtpResponse = {
   access_token: string;
