@@ -63,11 +63,14 @@ export function greeting(): AssistantReply {
   };
 }
 
-// Scores a job against the profile: category match, distance, and salary
-// fit. Same weighting the backend uses, kept deliberately simple and
-// readable. Only ever called with SAMPLE_JOBS below, where every field is
-// populated — the ?? fallbacks are just to satisfy Job's general shape
-// (real backend job cards don't carry all of these).
+// Ranks SAMPLE_JOBS for the offline demo. This is its own simplified local
+// scoring, independent of the backend's real algorithm in
+// backend/app/services/matching.py — different weights, and no city/salary
+// range comparison against the profile at all. `distanceKm` is a fixed
+// number baked into each sample job in jobs.ts, not a real distance from
+// the worker's actual location. Only ever called with SAMPLE_JOBS below,
+// where every field is populated — the ?? fallbacks are just to satisfy
+// Job's general shape (real backend job cards don't carry all of these).
 function scoreJob(job: Job, profile: Profile): number {
   const categories = WORK_CATEGORIES[profile.work] ?? [];
   const categoryScore = categories.includes(job.category ?? '') ? 55 : 0;
@@ -203,7 +206,10 @@ export function respond(step: Step, input: string, profile: Profile): AssistantR
       return {
         messages: [
           text('ai', 'مبارک ہو! پروفائل مکمل ہو گئی۔ 🚀'),
-          text('ai', `🎯 آپ کے علاقے میں ${matches.length} کام مل گئے:`),
+          // SAMPLE_JOBS (jobs.ts) are all hardcoded to Lahore — name the
+          // city explicitly rather than claiming "your area", which would
+          // be false for a worker in any other city.
+          text('ai', `🎯 لاہور میں ${matches.length} نمونہ کام ملے:`),
           ...cards,
           text('ai', 'کسی کام پر اپلائی کرنے کے لیے اس کا بٹن دبائیں۔'),
         ],
