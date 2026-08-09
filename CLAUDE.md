@@ -101,18 +101,18 @@ no Urdu glyphs — `docs/BRAND.md` explains why.
 
 ## What exists today
 
-- Urdu chat onboarding: five questions, profile card, job matching, apply
+- Urdu chat onboarding: five questions, profile card, job matching, apply.
+  Runs entirely on-device (`src/mauqa/assistant.ts`), no network call, so
+  it works the same regardless of connection quality.
 - Job scoring: category 55, distance up to 25, salary type, employer rating
+  — that's `assistant.ts`'s own simplified local demo scoring, independent
+  of the real backend algorithm (see Current progress below); the two are
+  not the same weighting.
 - Backend: PostgreSQL schema, SQLAlchemy models, and all routers (auth,
-  users, jobs, applications, chat) are built and tested — see Current
-  progress below for detail. The frontend does not call any of it yet;
-  M2 below is what's actually live today.
-- M2: the chat screen calls the backend (`src/mauqa/api.ts`) for greeting and
-  message steps, and falls back to the on-device assistant
-  (`src/mauqa/assistant.ts`) through `src/mauqa/chatService.ts` on any network
-  failure or timeout. A failed call starts a 30s cooldown before the network
-  is tried again, so a brief signal drop doesn't strand the session offline.
-  The header badge reflects real online/offline state.
+  users, jobs, applications, chat) are built, tested, and wired to the
+  frontend end to end — see Current progress below for full detail. Only
+  the onboarding wizard above stays local; everything past it (real chat,
+  profile save, apply, login) talks to the backend for real.
 
 ## Current progress
 
@@ -159,18 +159,20 @@ no Urdu glyphs — `docs/BRAND.md` explains why.
   - `employer_rating`/`employer_review_count` added to the backend's
     job schemas (`JobRead`, `JobListItem`, `JobCardOut`) and rendered
     on real job cards — a worker's main defense against fake job ads.
-  - Real apply: backend-sourced job cards call `POST /applications`;
-    local sample jobs keep the offline canned confirmation. A failed
-    real apply shows an honest error rather than a fake success.
+  - Real apply: backend-sourced job cards call `POST /applications`.
+    Local sample jobs are marked with a "نمونہ کام" (example) badge and
+    never claim a fake success — tapping apply explains nothing was
+    sent. A failed real apply shows an honest error too.
 - Next up: not yet decided — first, verify all of the above end to end
   on a real Android device via Expo Go.
 
 ## What does not exist
 
-Phone OTP login, real voice input (the mic button is a stub), the employer
-side, GPT-powered answers, payments, push notifications. Job applications are
-still local-only (not sent to the backend) — that gets wired in M3, once
-login exists and an application can be tied to a real user.
+Real voice input (the mic button is a stub), the employer side, payments,
+push notifications. (Phone OTP login, GPT-powered chat, and real
+backend-wired job applications are all live — see Current progress. Only
+the offline sample/demo jobs shown before a real search stay local by
+design, clearly marked as examples in the UI.)
 
 See `docs/BUILD_PLAN.md` for the order these get built in. Follow that order.
 Payments come last on purpose — escrow is the riskiest piece and may be a
