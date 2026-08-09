@@ -163,8 +163,7 @@ no Urdu glyphs — `docs/BRAND.md` explains why.
     Local sample jobs are marked with a "نمونہ کام" (example) badge and
     never claim a fake success — tapping apply explains nothing was
     sent. A failed real apply shows an honest error too.
-- Next up: not yet decided — first, verify all of the above end to end
-  on a real Android device via Expo Go.
+- Next up: see Roadmap & progress below.
 
 ## What does not exist
 
@@ -174,9 +173,51 @@ backend-wired job applications are all live — see Current progress. Only
 the offline sample/demo jobs shown before a real search stay local by
 design, clearly marked as examples in the UI.)
 
-See `docs/BUILD_PLAN.md` for the order these get built in. Follow that order.
+See `docs/BUILD_PLAN.md` for the original milestone-by-milestone build order
+(M1-M9) — the Roadmap below is the current, actively-tracked version of the
+same plan, since several of those milestones are now done or reordered.
 Payments come last on purpose — escrow is the riskiest piece and may be a
 regulated activity in Pakistan.
+
+## Roadmap & progress
+
+Remaining work, in order. **Update this section the moment a phase
+completes** — move it to "done", promote the next one to "next up". This is
+the single source of truth for "what's next," not the milestone list in
+`docs/BUILD_PLAN.md`.
+
+1. ⬜ **Next up — Real-device testing.** Verify the full flow (Urdu
+   onboarding, real AI chat, apply, phone-OTP login) on an actual Android
+   phone via Expo Go — not just Expo web or an emulator. Nothing below
+   this line should be started until this passes.
+2. ⬜ **Employer UI.** Post a job in a few short Urdu steps, see applicants
+   ranked by match score, shortlist/reject. The backend data is already
+   there (job listings, applications, employer rating) — no employer-facing
+   screen exists yet.
+3. ⬜ **Push notifications.** Firebase Cloud Messaging: new matching job,
+   employer replied, payment received. Urdu copy, sent at sensible hours.
+4. ⬜ **Offline sync queue.** A real, persisted queue for actions taken with
+   no network — survives an app restart, retried on reconnect. Not the same
+   as the login-gated retry that already exists (`pendingProfileSync`/
+   `pendingApplyJob` in `src/app/index.tsx`, retried via `useFocusEffect`
+   once a session exists) — that's in-memory and only about being logged
+   in, not about being offline.
+5. ⬜ **Voice STT/TTS.** The mic button is still a stub. Google Cloud
+   speech-to-text (Urdu model) on the backend, not the phone; TTS to read
+   replies aloud for low-literacy users. Fall back to typing if
+   transcription fails or confidence is low.
+6. ⬜ **Deployment + Play Store.** EAS build config, a signed APK/AAB under
+   the 30MB constraint, store listing, staged rollout.
+7. ⬜ **Payments/escrow — last, on purpose.** Do not start until real
+   placements are happening and there's legal advice on whether Mauqa.ai
+   may hold customer funds at all. Routing money through JazzCash's own
+   rails and taking a fee on settlement is far simpler than operating an
+   escrow account, and may be the only lawful option.
+
+Already done, not repeated here — see Current progress above: Urdu chat
+onboarding, full backend (auth, users, jobs, applications, chat), phone-OTP
+login with server-side rate limiting, real AI chat, real job apply, employer
+rating on job cards.
 
 ## Things that will bite
 
