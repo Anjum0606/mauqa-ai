@@ -25,6 +25,7 @@ from app.schemas.job import (
     RecommendedJob,
 )
 from app.schemas.payment import TransactionCreate, TransactionRead
+from app.schemas.subscription import SubscriptionRead
 from app.schemas.user import (
     SkillAdd,
     SkillIn,
@@ -57,6 +58,7 @@ __all__ = [
     "SkillAdd",
     "SkillIn",
     "SkillRemove",
+    "SubscriptionRead",
     "TransactionCreate",
     "TransactionRead",
     "UserCreate",

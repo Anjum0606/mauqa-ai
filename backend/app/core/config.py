@@ -53,11 +53,19 @@ class Settings(BaseSettings):
 
     # --- Google Cloud (STT / TTS) ---
     GOOGLE_APPLICATION_CREDENTIALS: str = ""
+    GOOGLE_CLOUD_PROJECT_ID: str = ""   # required by the Speech-to-Text v2 recognizer path
     STT_LANGUAGE_CODE: str = "ur-PK"
+    STT_MODEL: str = "chirp_2"          # verify against current GCP docs before going live
     TTS_VOICE_NAME: str = "ur-PK-Standard-A"
 
     # --- Firebase ---
     FIREBASE_CREDENTIALS_PATH: str = ""
+
+    # --- WhatsApp (Cloud API) ---
+    WHATSAPP_ACCESS_TOKEN: str = ""
+    WHATSAPP_PHONE_NUMBER_ID: str = ""
+    WHATSAPP_VERIFY_TOKEN: str = ""
+    WHATSAPP_APP_SECRET: str = ""   # HMAC key for X-Hub-Signature-256 verification
 
     # --- Payments ---
     JAZZCASH_MERCHANT_ID: str = ""

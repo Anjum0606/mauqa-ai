@@ -1,5 +1,6 @@
 """
-Python mirrors of the PostgreSQL ENUM types created in 001_initial_schema.sql.
+Python mirrors of the PostgreSQL ENUM types created in 001_initial_schema.sql
+and 002_employer_subscriptions.sql.
 
 The values here MUST match the SQL exactly. If you add a value, add it in both
 places (SQL: ALTER TYPE ... ADD VALUE) or inserts will fail.
@@ -73,6 +74,7 @@ class SessionType(str, Enum):
     JOB_SEARCH = "job_search"
     SUPPORT = "support"
     SKILL_ADVICE = "skill_advice"
+    WHATSAPP_JOB_POST = "whatsapp_job_post"
 
 
 class SenderType(str, Enum):
@@ -87,3 +89,18 @@ class MessageType(str, Enum):
     JOB_CARD = "job_card"
     QUICK_REPLY = "quick_reply"
     ERROR = "error"
+
+
+class PlanType(str, Enum):
+    FREE = "free"
+    PROFESSIONAL = "professional"
+    BUSINESS = "business"
+
+
+class PrioritySegment(str, Enum):
+    SKILLED_BLUE_COLLAR = "skilled_blue_collar"
+    STUDENT = "student"
+    FREELANCER = "freelancer"
+    DAILY_WAGE = "daily_wage"
+    HOME_BASED_WOMAN = "home_based_woman"
+    DOMESTIC_WORKER = "domestic_worker"

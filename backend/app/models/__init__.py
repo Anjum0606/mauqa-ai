@@ -15,6 +15,8 @@ from app.models.enums import (
     Language,
     MessageType,
     PaymentMethod,
+    PlanType,
+    PrioritySegment,
     SalaryType,
     SenderType,
     SessionType,
@@ -23,6 +25,7 @@ from app.models.enums import (
     UserType,
 )
 from app.models.job import JobListing
+from app.models.subscription import EmployerSubscription
 from app.models.transaction import Transaction
 from app.models.user import User
 
@@ -31,11 +34,14 @@ __all__ = [
     "ApplicationStatus",
     "ChatMessage",
     "ChatSession",
+    "EmployerSubscription",
     "JobListing",
     "JobType",
     "Language",
     "MessageType",
     "PaymentMethod",
+    "PlanType",
+    "PrioritySegment",
     "Review",
     "SalaryType",
     "SenderType",

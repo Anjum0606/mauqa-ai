@@ -24,12 +24,13 @@ from sqlalchemy.dialects.postgresql import INET, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
-from app.models.enums import Language, UserType
+from app.models.enums import Language, PrioritySegment, UserType
 
 if TYPE_CHECKING:  # avoids circular imports at runtime
     from app.models.application import Application
     from app.models.chat import ChatSession
     from app.models.job import JobListing
+    from app.models.subscription import EmployerSubscription
 
 
 class User(Base):
@@ -71,6 +72,17 @@ class User(Base):
     preferred_job_types: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
     education_level: Mapped[str | None] = mapped_column(String(60))
     languages: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=lambda: ["urdu"])
+
+    # Worker category from the phased launch — not an account tier. Nullable:
+    # existing workers stay unset until they (or the matching pipeline) set one.
+    priority_segment: Mapped[PrioritySegment | None] = mapped_column(
+        PGEnum(
+            PrioritySegment,
+            name="priority_segment_enum",
+            create_type=False,
+            values_callable=lambda e: [m.value for m in e],
+        ),
+    )
 
     # --- Reputation ---
     rating: Mapped[Decimal] = mapped_column(Numeric(3, 2), nullable=False, default=Decimal("0.00"))
@@ -119,6 +131,9 @@ class User(Base):
         back_populates="worker", cascade="all, delete-orphan", lazy="raise"
     )
     chat_sessions: Mapped[list[ChatSession]] = relationship(
+        back_populates="user", cascade="all, delete-orphan", lazy="raise"
+    )
+    subscription: Mapped[EmployerSubscription | None] = relationship(
         back_populates="user", cascade="all, delete-orphan", lazy="raise"
     )
 

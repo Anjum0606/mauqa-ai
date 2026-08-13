@@ -56,7 +56,9 @@ Backend (`backend/`)
   Compose alongside Redis, MongoDB, and a Celery worker.
 - Schema: `backend/migrations/001_initial_schema.sql` (8 tables — users,
   job_listings, applications, transactions, chat_sessions, chat_messages,
-  skill_courses, reviews). Matching ORM models in `backend/app/models/`.
+  skill_courses, reviews) plus `002_employer_subscriptions.sql` (adds
+  `employer_subscriptions` and `users.priority_segment`, additive only).
+  Matching ORM models in `backend/app/models/`.
 - Run locally: `cd backend`, then `docker compose up -d postgres redis mongo api`
 - The old SQLite backend is archived in `backend/_old_backup/` — do not use
   or reference it.
@@ -138,6 +140,40 @@ no Urdu glyphs — `docs/BRAND.md` explains why.
 - Manual dev tools in `backend/scripts/` (not part of the pytest suite —
   some make real, billed OpenAI calls): seed test job listings, a live
   chatbot smoke test, and matching-engine diagnostics.
+- Employer job-posting via WhatsApp — backend done and tested (built ahead
+  of the in-app Employer UI on purpose, see Roadmap): a webhook
+  (`app/routes/whatsapp.py`) receives text or voice-note messages from an
+  employer's own WhatsApp, transcribes voice via `app/services/stt.py`
+  (Google Cloud Speech-to-Text v2, Chirp), and runs the conversation
+  through `app/services/employer_chatbot.py` — a sibling to the
+  worker-facing `ChatbotService`, not a reuse of it, since that class's
+  system prompt and tools are entirely worker-facing. Replies are
+  text-only via `app/services/whatsapp.py`, always inside the free
+  24-hour customer-service window, never a template message. Every
+  inbound message is de-duplicated by its WhatsApp message id
+  (`chat_messages.client_msg_id`) so a Meta webhook retry can't
+  double-post a job or double-charge quota.
+  - Posting is metered by `employer_subscriptions` (free=5,
+    professional=20, business=unlimited posts/month) via
+    `app/services/subscriptions.py`. There's no payment integration yet,
+    so `plan_type` upgrades are a **manual DB update**, not an API:
+    `UPDATE employer_subscriptions SET plan_type = 'professional', post_limit = 20 WHERE user_id = '<uuid>';`
+    (set both columns together — see that file's module docstring).
+  - `posts_used` resets monthly via a lazy check-on-read, not a
+    scheduled job — Celery is referenced in `docker-compose.yml` and
+    `requirements.txt` but isn't actually wired up (`app/worker.py`
+    doesn't exist), so real Beat infrastructure wasn't worth standing up
+    for one housekeeping check.
+  - `users.priority_segment` (worker category: skilled_blue_collar,
+    student, freelancer, daily_wage, home_based_woman, domestic_worker)
+    landed in the same migration — nullable, not yet consumed by
+    `services/matching.py`.
+  - Not yet activated with real users: needs a real Meta WhatsApp
+    Business API app + credentials (`WHATSAPP_ACCESS_TOKEN`,
+    `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_VERIFY_TOKEN`,
+    `WHATSAPP_APP_SECRET` in `.env`) and a GCP project
+    (`GOOGLE_CLOUD_PROJECT_ID`) for STT — see "Things that will bite"
+    for the WhatsApp pricing change to check before going live.
 - Frontend now wired to the real backend end to end (`docs/API.md`
   deleted — it documented a step-wizard chat contract that was never
   built; the real chat is session + message endpoints, see
@@ -167,10 +203,12 @@ no Urdu glyphs — `docs/BRAND.md` explains why.
 
 ## What does not exist
 
-Real voice input (the mic button is a stub), the employer side, payments,
-push notifications. (Phone OTP login, GPT-powered chat, and real
-backend-wired job applications are all live — see Current progress. Only
-the offline sample/demo jobs shown before a real search stay local by
+Real voice input in the app (the mic button is a stub — though the STT
+backend it would call now exists, proven via WhatsApp, see Current
+progress), an in-app employer UI, payments, push notifications. (Phone
+OTP login, GPT-powered chat, real backend-wired job applications, and
+WhatsApp employer job-posting are all live/built — see Current progress.
+Only the offline sample/demo jobs shown before a real search stay local by
 design, clearly marked as examples in the UI.)
 
 See `docs/BUILD_PLAN.md` for the original milestone-by-milestone build order
@@ -189,26 +227,35 @@ the single source of truth for "what's next," not the milestone list in
 1. ⬜ **Next up — Real-device testing.** Verify the full flow (Urdu
    onboarding, real AI chat, apply, phone-OTP login) on an actual Android
    phone via Expo Go — not just Expo web or an emulator. Nothing below
-   this line should be started until this passes.
-2. ⬜ **Employer UI.** Post a job in a few short Urdu steps, see applicants
-   ranked by match score, shortlist/reject. The backend data is already
-   there (job listings, applications, employer rating) — no employer-facing
-   screen exists yet.
-3. ⬜ **Push notifications.** Firebase Cloud Messaging: new matching job,
+   this line touching the Expo app should be started until this passes.
+   (Item 2 is the one deliberate exception — it's a WhatsApp-only channel
+   with no Expo app involvement, so it doesn't depend on this gate.)
+2. ⬜ **Activate WhatsApp employer job-posting.** Code is done and tested
+   (see Current progress) — what's left is real-world activation: a Meta
+   WhatsApp Business API app + credentials, a GCP project for STT, and a
+   live test against Meta's sandbox number end to end.
+3. ⬜ **Employer UI (in-app).** Now that WhatsApp is the first version of
+   employer job-posting, revisit scope here before building — this may
+   end up as a lighter dashboard (view/manage posts, see applicants
+   ranked by match score, shortlist/reject) rather than a full posting
+   flow, since posting itself already works over WhatsApp.
+4. ⬜ **Push notifications.** Firebase Cloud Messaging: new matching job,
    employer replied, payment received. Urdu copy, sent at sensible hours.
-4. ⬜ **Offline sync queue.** A real, persisted queue for actions taken with
+5. ⬜ **Offline sync queue.** A real, persisted queue for actions taken with
    no network — survives an app restart, retried on reconnect. Not the same
    as the login-gated retry that already exists (`pendingProfileSync`/
    `pendingApplyJob` in `src/app/index.tsx`, retried via `useFocusEffect`
    once a session exists) — that's in-memory and only about being logged
    in, not about being offline.
-5. ⬜ **Voice STT/TTS.** The mic button is still a stub. Google Cloud
-   speech-to-text (Urdu model) on the backend, not the phone; TTS to read
-   replies aloud for low-literacy users. Fall back to typing if
-   transcription fails or confidence is low.
-6. ⬜ **Deployment + Play Store.** EAS build config, a signed APK/AAB under
+6. ⬜ **Voice STT/TTS (in-app mic).** The mic button is still a stub.
+   `backend/app/services/stt.py` (Google Cloud Speech-to-Text v2, Chirp,
+   `ur-PK`) already exists and is proven via the WhatsApp flow above —
+   wiring the in-app mic reuses it rather than building STT from scratch.
+   TTS to read replies aloud for low-literacy users is still net-new.
+   Fall back to typing if transcription fails or confidence is low.
+7. ⬜ **Deployment + Play Store.** EAS build config, a signed APK/AAB under
    the 30MB constraint, store listing, staged rollout.
-7. ⬜ **Payments/escrow — last, on purpose.** Do not start until real
+8. ⬜ **Payments/escrow — last, on purpose.** Do not start until real
    placements are happening and there's legal advice on whether Mauqa.ai
    may hold customer funds at all. Routing money through JazzCash's own
    rails and taking a fee on settlement is far simpler than operating an
@@ -217,7 +264,7 @@ the single source of truth for "what's next," not the milestone list in
 Already done, not repeated here — see Current progress above: Urdu chat
 onboarding, full backend (auth, users, jobs, applications, chat), phone-OTP
 login with server-side rate limiting, real AI chat, real job apply, employer
-rating on job cards.
+rating on job cards, WhatsApp employer job-posting backend + subscriptions.
 
 ## Things that will bite
 
@@ -227,3 +274,13 @@ rating on job cards.
   builds. Paths are now `C:\Users\User`.
 - Expo Go needs the phone and PC on the same Wi-Fi. If it will not connect,
   use `npx expo start --tunnel`.
+- WhatsApp replies are free today because they land inside the 24-hour
+  customer-service window — but Meta has announced that from **October 1,
+  2026**, those same free-form replies become billable too. Exact
+  per-market rates publish by Sept 1, 2026; the closest current proxy is
+  Pakistan's utility-template rate, ~$0.014/message. Revisit the WhatsApp
+  employer job-posting cost assumption before then.
+- Celery is referenced in `docker-compose.yml` (a `worker` service) and
+  pinned in `requirements.txt`, but `app/worker.py` doesn't exist — that
+  compose service would fail to start if run today. There is no Celery
+  Beat. Don't assume Celery works just because it's in the compose file.

@@ -19,7 +19,7 @@ from sqlalchemy import text
 
 from app.core.config import settings
 from app.core.database import engine
-from app.routes import applications, auth, chat, jobs, users
+from app.routes import applications, auth, chat, jobs, subscriptions, users, whatsapp
 
 logging.basicConfig(
     level=logging.DEBUG if settings.DEBUG else logging.INFO,
@@ -134,5 +134,7 @@ app.include_router(users.router, prefix=settings.API_V1_PREFIX)
 app.include_router(jobs.router, prefix=settings.API_V1_PREFIX)
 app.include_router(applications.router, prefix=settings.API_V1_PREFIX)
 app.include_router(chat.router, prefix=settings.API_V1_PREFIX)
+app.include_router(subscriptions.router, prefix=settings.API_V1_PREFIX)
+app.include_router(whatsapp.router, prefix=settings.API_V1_PREFIX)
 # payments has no routes yet — see app/schemas/payment.py's docstring;
 # payments are last on the build plan (see CLAUDE.md).

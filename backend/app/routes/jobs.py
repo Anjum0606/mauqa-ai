@@ -6,7 +6,6 @@ delete, applicants.
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -18,11 +17,12 @@ from app.core.database import get_db
 from app.core.search import city_ilike, loose_ilike
 from app.core.security import get_current_user
 from app.models.application import Application
-from app.models.enums import JobType, UserType
+from app.models.enums import JobType
 from app.models.job import JobListing
 from app.models.user import User
 from app.schemas.application import ApplicationWithWorker
 from app.schemas.job import JobCreate, JobListItem, JobRead, JobUpdate, NearbyJob, RecommendedJob
+from app.services.jobs import create_job_listing
 from app.services.matching import find_matches
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
@@ -37,20 +37,9 @@ ERROR_NOT_YOUR_JOB = {
     "message_urdu": "یہ آپ کی نوکری نہیں ہے۔",
     "message_english": "This isn't your job listing.",
 }
-ERROR_NOT_AN_EMPLOYER = {
-    "error": "not_an_employer",
-    "message_urdu": "صرف آجر نوکری پوسٹ کر سکتے ہیں۔",
-    "message_english": "Only employers can post jobs.",
-}
 
 _NEARBY_RADIUS_KM_MAX = 100
 _LIST_LIMIT_MAX = 100
-_DEFAULT_JOB_EXPIRY_DAYS = 30
-
-
-def _ensure_employer(current_user: User) -> None:
-    if current_user.user_type not in (UserType.EMPLOYER, UserType.BOTH):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_NOT_AN_EMPLOYER)
 
 
 def _ensure_owns_job(job: JobListing, current_user: User) -> None:
@@ -71,18 +60,7 @@ async def create_job(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> JobRead:
-    _ensure_employer(current_user)
-
-    job_data = body.model_dump()
-    if job_data["expires_at"] is None:
-        # The ORM column has no server_default declared (only the raw SQL
-        # migration does), so SQLAlchemy can't eager-fetch a DB-generated
-        # value back after flush — compute it here instead.
-        job_data["expires_at"] = datetime.now(timezone.utc) + timedelta(days=_DEFAULT_JOB_EXPIRY_DAYS)
-
-    job = JobListing(employer_id=current_user.id, employer=current_user, **job_data)
-    db.add(job)
-    await db.flush()
+    job = await create_job_listing(db, current_user, body)
     return JobRead.model_validate(job)
 
 
